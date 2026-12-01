@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node publish-build.mjs"
+    "build": "vite build && node publish-build.mjs",
+    "build:domain": "vite build && node prerender.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",

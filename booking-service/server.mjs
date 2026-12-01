@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {readFileSync,mkdirSync,existsSync} from 'node:fs';
+import {readFileSync,mkdirSync,existsSync,statSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
@@ -76,23 +76,33 @@ export function makeHandler({store,password,origins=[],secure=true,trustProxy=fa
         }
         return send(404,{error:'Not found.'});
       }
-      if(req.method==='GET'&&url.pathname==='/') {res.writeHead(302,{...headers,Location:'/escape-the-usual-breakfast/'});return res.end();}
-      if(req.method==='GET'&&url.pathname.startsWith('/escape-the-usual-breakfast/')) {
-        const root=resolve(here,'landing');
-        const relative=decodeURIComponent(url.pathname.slice('/escape-the-usual-breakfast/'.length))||'index.html';
-        const file=resolve(root,relative);
-        const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',pdf:'application/pdf',woff2:'font/woff2'};
-        const type=types[file.split('.').pop()];
-        if(!file.startsWith(root+'/')||!type||!existsSync(file))return send(404,{error:'Not found.'});
-        const data=readFileSync(file);
-        // The existing landing page loads its own fonts and images; keep its CSP separate from the staff app.
-        const publicHeaders={...headers,'Content-Type':type};delete publicHeaders['Content-Security-Policy'];
-        res.writeHead(200,publicHeaders);return res.end(data);
-      }
       const files={'/bookings':'index.html','/bookings/':'index.html','/bookings/app.js':'app.js','/bookings/style.css':'style.css','/bookings/logo.png':'logo.png'};
       if(req.method==='GET'&&files[url.pathname]) {
         const file=files[url.pathname];const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',png:'image/png'};
         const data=readFileSync(resolve(here,'public',file));res.writeHead(200,{...headers,'Content-Type':types[file.split('.').pop()]});return res.end(data);
+      }
+      if(['GET','HEAD'].includes(req.method)) {
+        const legacy='/escape-the-usual-breakfast';
+        if(url.pathname===legacy || url.pathname.startsWith(legacy+'/')) {
+          const target='/'+url.pathname.slice(legacy.length).replace(/^\/+/, '')+url.search;
+          res.writeHead(301,{...headers,Location:target});return res.end();
+        }
+        const root=resolve(here,'landing');
+        const page={'/':'index.html','/privacy/':'privacy/index.html','/terms/':'terms/index.html'};
+        if(['/privacy','/terms'].includes(url.pathname)) {
+          res.writeHead(301,{...headers,Location:url.pathname+'/'+url.search});return res.end();
+        }
+        const name=page[url.pathname] || url.pathname.slice(1);
+        const file=resolve(root,name);
+        const types={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',jpg:'image/jpeg',png:'image/png',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',woff2:'font/woff2',xml:'application/xml',txt:'text/plain'};
+        const type=types[name.split('.').pop()];
+        const found=file.startsWith(root+'/') && type && existsSync(file) && statSync(file).isFile();
+        const resource=found ? file : resolve(root,'404.html');
+        if(!existsSync(resource)) return send(404,{error:'Not found.'});
+        const publicHeaders={...headers,'Content-Type':found ? type : types.html};
+        delete publicHeaders['Content-Security-Policy'];
+        res.writeHead(found ? 200 : 404,publicHeaders);
+        return res.end(req.method==='HEAD' ? undefined : readFileSync(resource));
       }
       send(404,{error:'Not found.'});
     } catch(error) {
@@ -103,6 +113,6 @@ export function makeHandler({store,password,origins=[],secure=true,trustProxy=fa
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const path=resolve(process.env.DATABASE_PATH||'./data/bookings.sqlite');mkdirSync(dirname(path),{recursive:true});
-  const origins=[...(process.env.ALLOWED_ORIGINS||'http://localhost:4174').split(','),process.env.RENDER_EXTERNAL_URL||''].map(x=>x.trim()).filter(Boolean);
+  const origins=['https://kingscafe.com.au',...(process.env.ALLOWED_ORIGINS||'http://localhost:4174').split(','),process.env.RENDER_EXTERNAL_URL||''].map(x=>x.trim()).filter(Boolean);
   http.createServer(makeHandler({store:openStore(path),password:process.env.STAFF_PASSWORD,origins,secure:process.env.NODE_ENV==='production',trustProxy:process.env.TRUST_PROXY==='true'})).listen(Number(process.env.PORT||4174),process.env.HOST||'127.0.0.1',()=>console.log('KINGS bookings server ready on port '+(process.env.PORT||4174)));
 }

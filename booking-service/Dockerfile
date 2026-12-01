@@ -4,7 +4,7 @@ COPY ["King's Cafe Landing Pages/escape-the-usual-breakfast/source/package.json"
 RUN npm ci --no-audit --no-fund
 COPY ["King's Cafe Landing Pages/escape-the-usual-breakfast/source/", "./"]
 ENV VITE_RESERVATION_ENDPOINT=/api/bookings
-RUN npx vite build
+RUN npm run build:domain
 
 FROM node:22-bookworm-slim
 WORKDIR /app

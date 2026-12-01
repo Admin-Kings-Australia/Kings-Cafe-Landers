@@ -58,3 +58,18 @@
 .e-coffee-offer-photos{align-self:center;min-width:0}
 .e-coffee-offer-photos .e-coffee-offer-photo{min-height:0;aspect-ratio:1.21}
 .e-coffee-panda img{object-position:center top}
+
+@font-face { font-family:'DM Sans'; font-style:normal; font-weight:100 1000; font-display:swap; src:url('/fonts/dm-sans-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family:'Playfair Display'; font-style:normal; font-weight:400 900; font-display:swap; src:url('/fonts/playfair-display-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family:'Playfair Display'; font-style:italic; font-weight:400 900; font-display:swap; src:url('/fonts/playfair-display-latin-wght-italic.woff2') format('woff2'); }
+.e-texture-grid > div > span { color:#78472e; }
+.e-google-heading .e-google-word { color:#25599f; }
+.e-google-card .e-google-person div > span { color:#596052; }
+.escape-shell dialog fieldset { border:0; margin:0; padding:0; min-width:0; }
+.escape-shell dialog .cta, .escape-shell .thank-you .cta { background:#854625; color:white; }
+.escape-shell dialog .eyebrow { color:#784326; }
+.escape-shell dialog .fine, .escape-shell dialog small { color:#555247; }
+.escape-shell dialog input, .escape-shell dialog select, .escape-shell dialog textarea { font-size:16px; }
+
+.e-offer-bar .e-offer-ticker { width:100%; animation:none; justify-content:center; }
+.e-offer-bar .e-offer-ticker strong { white-space:normal; text-align:center; padding-inline:12px; }

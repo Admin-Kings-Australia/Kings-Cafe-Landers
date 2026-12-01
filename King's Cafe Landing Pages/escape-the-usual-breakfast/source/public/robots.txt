@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /bookings
+
+Sitemap: https://kingscafe.com.au/sitemap.xml

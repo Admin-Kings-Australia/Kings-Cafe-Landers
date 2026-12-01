@@ -132,4 +132,4 @@ export const questions = [
     "What time does the breakfast kitchen close?",
     "Call 0436 340 324 to check the last breakfast orders for your chosen day before travelling."
   ]
-].map(([q,a])=>[q,q==='How do I book a breakfast table?' ? a+(import.meta.env.VITE_RESERVATION_ENDPOINT ? ' Your request is subject to the team’s confirmation.' : ' This page is a design preview. No reservation is sent or confirmed.') : a]);
+];
