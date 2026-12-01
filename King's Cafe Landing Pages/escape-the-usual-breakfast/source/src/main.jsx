@@ -1,20 +1,93 @@
-import React,{useState,useRef,useEffect} from 'react';
-import{createRoot}from'react-dom/client';
-import{ArrowUpRight,ArrowRight,MapPin,Check, X,Sun, Coffee,Utensils,ChevronDown}from'lucide-react';
-import gsap from 'gsap';
+import React, {useEffect, useRef, useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {ArrowRight, ArrowUpRight, Check, MapPin, X} from 'lucide-react';
 import './style.css';
-import Escape,{EscapeFAQ,EscapeFooter} from './Escape';
-const variant=true;
-const isThankYou=()=>new URLSearchParams(location.search).get('booking')==='thank-you';
-const maps='https://www.google.com/maps/dir/?api=1&destination=KINGS+Cafe+10A+Frank+Street+Labrador+QLD+4215';
-const faqs=[['Can I bring the kids?','Yes. Our menu includes kids’ scrambled eggs on toast and pancakes, plus other favourites. Kids’ meals include apple or orange juice and are for children 12 and under. Let us know about any seating needs when requesting your table.'],['Is the food halal?','Our menu features beef rashers. Please contact the team on 0436 340 324 to confirm current halal options and preparation details before your visit.'],['Are there vegetarian or gluten-free options?','Yes. The menu marks vegetarian dishes and gluten-free options, including Turkish Eggs and KINGS Smashed Avo. Please tell the team about allergies before ordering. Our kitchen cannot guarantee food is completely free of allergens.'],['What if I prefer a classic breakfast?','You’re in good company. Choose Eggs Your Way, a Benny Bagel, pancakes or KINGS Smashed Avo alongside our Middle Eastern breakfast dishes. The Benny Bagel offers beef rashers or smoked salmon.'],['Is my table confirmed when I submit?','A request is not a confirmed reservation. Please wait for the team’s confirmation before making plans around your table.'],['Where will I find you?','Find KINGS Café at 10A Frank Street, Labrador, on the Gold Coast. Your thank-you page includes a Google Maps directions button.'],['Are there any surcharges?','A 15% surcharge applies on public holidays. Credit card surcharges also apply, with the applicable rate displayed at the point of sale. Menu prices include GST.']];
-function FAQ(){return <section className="faq section"><div><span className="eyebrow">A LITTLE BEFORE YOU VISIT</span><h2>Good questions.<br/><em>Easy mornings.</em></h2></div><div>{faqs.map(([q,a])=><details key={q}><summary>{q}<ChevronDown size={18}/></summary><p>{a}</p></details>)}</div></section>}
-function App(){const[open,setOpen]=useState(false),[step,setStep]=useState(1),[done,setDone]=useState(isThankYou()),[data,setData]=useState({name:'',phone:'',email:'',date:'',time:'',guests:'2',notes:''}),[error,setError]=useState(''),[sending,setSending]=useState(false);const dialog=useRef();const demo=!import.meta.env.VITE_RESERVATION_ENDPOINT;const contactStep=variant?step===2:step===1;
-useEffect(()=>{let ctx=gsap.context(()=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)gsap.from('.hero-copy > :not(button)',{y:24,opacity:0,duration:.9,stagger:.12,ease:'power2.out'});});const back=()=>setDone(isThankYou());window.addEventListener('popstate',back);return()=>{ctx.revert();window.removeEventListener('popstate',back)}},[]);
-useEffect(()=>{if(open){dialog.current.showModal();document.body.style.overflow='hidden'}else{dialog.current.close();document.body.style.overflow=''}return()=>{document.body.style.overflow=''}},[open]);
-const book=()=>{setStep(1);setError('');setOpen(true)};const change=e=>setData({...data,[e.target.name]:e.target.value});
-const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-async function submit(e){e.preventDefault();setError('');if(step===1){if(variant&&data.date<today){setError('Please choose today or a future date.');return}setStep(2);return}if(data.date<today){setError('Please choose today or a future date.');return}setSending(true);try{if(!demo){let r=await fetch(import.meta.env.VITE_RESERVATION_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,timezone:'Australia/Brisbane'})});if(!r.ok)throw Error();}setOpen(false);setDone(true);const thanks=new URL(location.href);thanks.searchParams.set('booking','thank-you');thanks.hash='';history.pushState({},'',thanks);window.scrollTo(0,0)}catch{setError('Your request could not be sent. Please try again or call 0436 340 324.')}finally{setSending(false)}}
-const CTA=({className=''})=><button className={'cta '+className} onClick={book}>Book Your Breakfast Table Now <ArrowUpRight size={19}/></button>;
-return <div className={variant?'escape-shell':undefined}>{demo&&<div className="preview">Design Preview · No Reservations Are Sent From This Page</div>}<header><a href="./" aria-label="KINGS Café home"><img className="logo" src="./images/logo.png" alt="KINGS Café"/></a><span className="header-location">LABRADOR, GOLD COAST</span>{!done&&<CTA/>}</header><main>{!done?(variant?<Escape book={book} bookingOpen={open}/>:<><section className="hero"><div className="hero-copy"><span className="eyebrow"><span className="dot"/> A FRESH REASON TO MEET FOR BREAKFAST</span><h1>Good food.<br/>Your people.<br/><em>A morning<br className="desktop"/> at KINGS.</em></h1><p>Lebanese breakfast, café favourites and coffee worth catching up over. Bring someone you love to our table in Labrador.</p><CTA/><span className="under-cta">Choose your morning. We’ll confirm your table.</span></div><div className="hero-image"><img src="./images/spread.webp" alt="A spread of KINGS Middle Eastern breakfast dishes, with eggs, warm bread and accompaniments" fetchPriority="high"/><div className="image-note"><span>RISE. SIP. RULE.</span><span>Breakfast, the KINGS way.</span></div><div className="roundel">A LITTLE<br/>OUT OF THE<br/><em>ordinary.</em></div></div><div className="hero-bottom"><span><MapPin size={16}/> 10A Frank Street, Labrador</span><span>Middle Eastern flavours. Gold Coast mornings.</span><span>SCROLL TO SAVOUR ↓</span></div></section><div className="ribbon"><span>LEBANESE BREAKFAST</span><i>✳</i><span>BARISTA COFFEE</span><i>✳</i><span>CAFÉ FAVOURITES</span><i>✳</i><span>YOUR NEXT CATCH-UP</span></div><section className="section dishes"><div className="section-title"><div><span className="eyebrow">SOMETHING TO LOOK FORWARD TO</span><h2>Your usual breakfast?<br/><em>Or your new favourite.</em></h2></div><p>Come for something different. Bring the friend who always orders eggs. There’s room for both at this table.</p></div><div className="dish-grid">{[['lebanese','THE ONE TO TRY','The Lebanese Breakfast','26.90','Eggs your way, grilled sujuk sausage, labneh, olives, tomato, cucumber and za’atar. Warm pita for every last bite.'],['turkish','A LITTLE HEAT. A LOT TO LOVE.','Turkish Eggs','22.90','Poached eggs on creamy tahini yoghurt, warm chilli butter and fresh herbs. Toasted Turkish bread for dipping.'],['benny','A FAMILIAR FAVOURITE','Benny Bagel','22.90','Poached eggs, spinach and silky hollandaise on a toasted bagel. Choose beef rashers or smoked salmon.']].map(([im,tag,name,price,desc])=><article className="dish" key={im}><div className="dish-photo"><img loading="lazy" src={'./images/'+im+'.webp'} alt={name}/></div><span className="eyebrow">{tag}</span><div className="dish-name"><h3>{name}</h3><span>${price}</span></div><p>{desc}</p></article>)}</div><p className="fine">Prices in AUD, including GST. Public holiday and card surcharges apply. Photos show serving suggestions.</p><div className="center"><CTA/></div></section><section className="occasion"><div className="occasion-photo"><img loading="lazy" src="./images/coffee-table.webp" alt="A table of breakfast dishes at KINGS"/></div><div className="occasion-copy"><span className="eyebrow">MAKE A MORNING OF IT</span><h2>The catch-up<br/>you’ve been<br/><em>meaning to have.</em></h2><p>A good breakfast gives you a reason to get together. A table full of new flavours gives you something to talk about.</p><p>Start with the Lebanese breakfast. Order your favourite coffee. Settle in with your favourite people.</p><div className="reasons"><span><Utensils/>Middle Eastern dishes & café classics</span><span><Coffee/>Barista coffee, just how you like it</span><span><Sun/>A breakfast outing for the whole family</span></div><CTA/></div></section><section className="section easy"><span className="eyebrow">LESS ORGANISING. MORE LOOKING FORWARD TO IT.</span><h2>Your next breakfast,<br/><em>in three little steps.</em></h2><div className="steps">{[['01','Pick your people','A catch-up for two, a family morning or breakfast with friends.'],['02','Choose your morning','Tell us when you’d like to come and how many seats you need.'],['03','Look out for confirmation','The team reviews your request and confirms your reservation.']].map(([n,t,p])=><div key={n}><span className="step-number">{n}</span><h3>{t}</h3><p>{p}</p></div>)}</div></section><FAQ/><section className="final-cta"><span className="eyebrow">YOUR PEOPLE. YOUR TABLE. YOUR MORNING.</span><h2>Let’s make it<br/><em>a KINGS morning.</em></h2><CTA/><p>10A Frank Street · Labrador · Gold Coast</p></section></>):<><section className="thank-you section"><div className="check-circle"><Check size={30}/></div><span className="eyebrow">{demo?'PREVIEW COMPLETE':'THANK YOU FOR CHOOSING KINGS'}</span><h1>{demo?'Your Booking Preview Is Complete':'Your Booking Request Has Been Received'}</h1><p>{demo?'No reservation has been sent or confirmed. This was a preview of the booking steps.':'Your table is not confirmed yet. The team will contact you to confirm availability.'}</p>{data.date&&<div className="booking-summary"><span>{data.name}</span><strong>{data.date} · {data.time}</strong><span>{data.guests} guests · Labrador</span></div>}<div className="directions"><MapPin/><h3>{demo?'Find Kings in Labrador':'We’ll See You in Labrador'}</h3><p>10A Frank Street, Labrador QLD 4215</p><a className="cta" href={maps} target="_blank" rel="noreferrer">Get Directions <ArrowUpRight size={18}/></a></div></section>{variant?<div className="escape-page"><EscapeFAQ/></div>:<FAQ/>}</>}</main>{variant?(done?<div className="escape-page"><EscapeFooter/></div>:null):(<footer><img className="logo" src="./images/logo.png" alt="KINGS Café"/><p>RISE. SIP. RULE.</p><span>10A Frank Street, Labrador QLD 4215<br/>0436 340 324</span><small>© {new Date().getFullYear()} KINGS Café</small></footer>)}{!done&&<div className="mobile-book"><CTA/></div>}<dialog ref={dialog} onCancel={()=>setOpen(false)} onClick={e=>{if(e.target===dialog.current)setOpen(false)}} aria-labelledby="booking-title"><button className="close" aria-label="Close booking" onClick={()=>setOpen(false)}><X/></button><div className="modal-image"><img src="./images/lebanese.webp" alt="Lebanese breakfast at KINGS"/><span>Your Next Kings Morning <em>Starts Here</em></span></div><div className="modal-body"><span className="eyebrow">YOUR BREAKFAST TABLE · STEP {step} OF 2</span><h2 id="booking-title">{contactStep?'Your Contact Details':'Choose Your Breakfast Date'}</h2><p>{demo?(contactStep?'Use test details only. Nothing will be sent.':'Try the booking steps below. This preview does not reserve a table.'):(contactStep?'Add your details so the team can contact you about your table.':'Choose your preferred date, time and number of guests. Your request is subject to the team’s confirmation.')}</p><div className="progress"><i/><i className={step===2?'active':''}/></div><form onSubmit={submit}>{contactStep?<><label>Full name<input autoFocus required name="name" autoComplete="name" maxLength={100} value={data.name} onChange={change}/></label><label>Phone number<input required name="phone" type="tel" autoComplete="tel" pattern="[+0-9 ()-]{8,20}" value={data.phone} onChange={change}/></label><label>Email address<input required name="email" type="email" autoComplete="email" value={data.email} onChange={change}/></label><p className="fine">Your details are for your reservation and related updates.</p></>:<><div className="field-row"><label>Preferred date<input required name="date" type="date" min={today} value={data.date} onInput={change} onChange={change}/></label><label>Guests<select name="guests" value={data.guests} onChange={change}>{Array.from({length:12},(_,i)=><option key={i} value={i+1}>{i+1} {i===0?'guest':'guests'}</option>)}</select></label></div><label>Preferred time<select required name="time" value={data.time} onChange={change}><option value="">Select a time</option>{['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30'].map(t=><option key={t}>{t}</option>)}</select></label><label>Anything we should know? <small>(optional)</small><textarea name="notes" maxLength={1000} value={data.notes} onChange={change} placeholder="Dietary needs, seating requests or a special occasion"/></label><p className="fine">Times are in Queensland time.{demo?' Preview times only; service hours still need confirmation.':' This is a request, subject to confirmation.'}</p></>}{error&&<p role="alert" className="error">{error}</p>}<button className="cta full" disabled={sending}>{sending?'Sending your request…':step===1?(variant?'Continue to Your Details':'Continue to date & time'):demo?'Preview Reservation Request':'Send My Booking Request'}<ArrowRight size={18}/></button>{step===2&&<button type="button" className="back" onClick={()=>setStep(1)}>Back</button>}{demo&&<p className="demo-note">Preview only. Nothing will be sent.</p>}</form></div></dialog></div>}
+import Escape, {EscapeFAQ, EscapeFooter} from './Escape';
+import {sendBooking} from './booking-client';
+import {navigationLink} from './kings-map';
+
+const campaignName = 'escape-the-usual-breakfast';
+const bookingEndpoint = import.meta.env.VITE_RESERVATION_ENDPOINT ||
+  (location.hostname === 'admin-kings-australia.github.io' ? 'https://kings-cafe-bookings.onrender.com/api/bookings' : '');
+const emptyBooking = {name:'', phone:'', email:'', date:'', time:'', guests:'2', notes:''};
+const slots = ['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30'];
+const localDate = date => new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+const futureSlot = (date,time) => Date.parse(date+'T'+time+':00+10:00') > Date.now();
+const onReceiptPage = () => history.state?.kingsReceived === true && new URLSearchParams(location.search).get('booking') === 'thank-you';
+const privacy = '../../privacy/';
+
+function App() {
+  const [open,setOpen] = useState(false), [step,setStep] = useState(1), [done,setDone] = useState(onReceiptPage);
+  const [data,setData] = useState(emptyBooking), [error,setError] = useState(''), [sending,setSending] = useState(false);
+  const dialog = useRef(null), attempt = useRef(null), busy = useRef(false), firstContact = useRef(null);
+  const minDate = localDate(new Date()), maxDate = localDate(new Date(Date.now()+366*86400000));
+  useEffect(() => {
+    const sync = () => setDone(onReceiptPage());
+    window.addEventListener('popstate',sync);
+    return () => window.removeEventListener('popstate',sync);
+  }, []);
+  useEffect(() => {
+    document.title = done ? 'Booking request received | KINGS Café' : 'Middle Eastern Breakfast in Labrador | KINGS Café';
+    document.querySelector('meta[name="description"]').content = done ? 'Your breakfast table request has reached KINGS Café. The team will contact you to confirm availability.' : 'Discover Lebanese and Turkish breakfast, café favourites and barista coffee at KINGS Café in Labrador, Gold Coast. Request your breakfast table.';
+  }, [done]);
+  useEffect(() => {
+    if(open) { dialog.current.showModal(); document.body.style.overflow='hidden'; }
+    else { dialog.current.close(); document.body.style.overflow=''; }
+    return () => { document.body.style.overflow=''; };
+  }, [open]);
+  useEffect(() => { if(open && step===2) firstContact.current?.focus(); }, [open,step]);
+  function book() { setStep(1); setError(''); setOpen(true); }
+  function change(event) {
+    const {name,value} = event.target;
+    setData(current => ({...current,[name]:value,...(name==='date' ? {time:''} : {})}));
+    setError('');
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if(busy.current) return;
+    if(!futureSlot(data.date,data.time) || data.date > maxDate) {
+      setStep(1); setError('Choose an available future breakfast time within the next year.'); return;
+    }
+    if(step===1) { setStep(2); setError(''); return; }
+    if(!data.name.trim()) { setError('Enter your name so the team knows who to ask for.'); firstContact.current.focus(); return; }
+    if(!bookingEndpoint) { setError('Online requests are unavailable here. Call 0436 340 324 to book.'); return; }
+    const payload = {...data,name:data.name.trim(),email:data.email.trim(),attribution:{campaign:campaignName,landing_path:location.pathname}};
+    const fingerprint = JSON.stringify(payload);
+    if(attempt.current?.fingerprint!==fingerprint) attempt.current = {fingerprint,key:crypto.randomUUID()};
+    busy.current=true; setSending(true); setError('');
+    try {
+      await sendBooking(bookingEndpoint,payload,attempt.current.key);
+      attempt.current=null;
+      const url=new URL(location.href); url.searchParams.set('booking','thank-you'); url.hash='';
+      history.pushState({kingsReceived:true},'',url);
+      setOpen(false); setDone(true); setData(emptyBooking); window.scrollTo(0,0);
+    } catch(err) { setError(err.message || 'Please try again or call 0436 340 324.'); }
+    finally { busy.current=false; setSending(false); }
+  }
+  return <div className="escape-shell"><main>{done ? <>
+    <section className="thank-you section"><div className="check-circle"><Check/></div><h1>Your booking request has been received</h1>
+      <p>Our team will contact you to confirm availability.</p><div className="directions"><MapPin/><h2>Find KINGS in Labrador</h2><p>10A Frank Street, Labrador QLD 4215</p><a className="cta" href={navigationLink()}>Get directions <ArrowUpRight size={18}/></a></div>
+    </section><div className="escape-page"><EscapeFAQ/><EscapeFooter/></div></> : <Escape book={book} bookingOpen={open}/>}</main>
+    <dialog ref={dialog} aria-labelledby="booking-title" onCancel={e=>{if(busy.current)e.preventDefault();else setOpen(false);}} onClick={e=>{if(e.target===dialog.current && !busy.current)setOpen(false);}}>
+      <button className="close" aria-label="Close booking" disabled={sending} onClick={()=>setOpen(false)}><X/></button>
+      {open && <><div className="modal-image"><img src="./images/lebanese-sm.webp" alt="Lebanese breakfast at KINGS"/><span>Your Next Kings Morning <em>Starts Here</em></span></div>
+      <div className="modal-body"><span className="eyebrow">Your breakfast table · Step {step} of 2</span><h2 id="booking-title">{step===1?'Choose your breakfast date':'Your contact details'}</h2>
+      <p>{step===1?'Choose your preferred date, time and number of guests. All times are Queensland local time.':'Our team will contact you to confirm your table.'}</p>
+      <div className="progress" aria-hidden="true"><i/><i className={step===2?'active':''}/></div>
+      <form onSubmit={submit}><fieldset disabled={sending}>
+      {step===1 ? <><div className="field-row"><label>Preferred date<input name="date" type="date" required min={minDate} max={maxDate} value={data.date} onChange={change}/></label>
+      <label>Guests<select name="guests" value={data.guests} onChange={change}>{Array.from({length:12},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select></label></div>
+      <label>Preferred time<select name="time" required value={data.time} onChange={change}><option value="">Select a time</option>{slots.map(time=><option key={time} disabled={!!data.date && !futureSlot(data.date,time)}>{time}</option>)}</select></label>
+      <label>Seating requests <small>(optional)</small><textarea name="notes" maxLength={1000} value={data.notes} onChange={change} placeholder="For example, a high chair"/></label></> :
+      <><label>Full name<input ref={firstContact} name="name" autoComplete="name" required maxLength={100} value={data.name} onChange={change}/></label>
+      <label>Phone number<input name="phone" type="tel" autoComplete="tel" required maxLength={30} value={data.phone} onChange={change} aria-describedby="phone-help"
+        onInput={e=>{const value=e.target.value.replace(/[ ()-]/g,'');e.target.setCustomValidity(/^(?:0[23478]\d{8}|\+[1-9]\d{7,14})$/.test(value)?'':'Enter an Australian phone number or include the international country code.');}}/></label>
+      <small id="phone-help">Australian number or international number with country code.</small>
+      <label>Email address<input type="email" name="email" autoComplete="email" required maxLength={254} pattern={String.raw`[^\s@]+@[^\s@]+\.[^\s@]+`} value={data.email} onChange={change}/></label>
+      <p className="fine">We use these details to manage your request. <a href={privacy} target="_blank" rel="noreferrer">Privacy policy</a> · <a href="../../terms/" target="_blank" rel="noreferrer">Booking terms</a></p></>}
+      {error && <p role="alert" className="error">{error} <a href="tel:+61436340324">Call the café</a></p>}
+      <button className="cta full">{sending?'Sending your request…':step===1?'Continue to your details':'Send my booking request'} <ArrowRight size={18}/></button>
+      {step===2 && <button className="back" type="button" onClick={()=>{setStep(1);setError('');}}>Back</button>}</fieldset></form></div></>}
+    </dialog></div>;
+}
 createRoot(document.getElementById('root')).render(<App/>);

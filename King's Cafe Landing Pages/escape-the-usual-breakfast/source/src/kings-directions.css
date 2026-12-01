@@ -21,3 +21,7 @@
 .k-directions :focus-visible{outline:2px solid #a96432;outline-offset:4px}
 @media(max-width:1000px){.k-directions-layout{grid-template-columns:minmax(290px,1fr) minmax(0,1.3fr)}.k-route-panel{padding:24px}.k-map-toolbar{padding:12px}.k-directions-heading{gap:25px}}
 @media(max-width:750px){.k-directions-heading{grid-template-columns:1fr;gap:22px}.k-directions-layout{grid-template-columns:1fr}.k-map-frame,.k-google-map,.k-map-frame>iframe{min-height:420px}.k-map-frame{height:420px;flex:none}.k-route-panel{padding:26px}.escape-page .k-directions h2{font-size:36px}.escape-page .k-directions-heading>p{font-size:17px}.k-map-toolbar{padding:12px 16px}.k-map-caption{padding:15px 16px}}
+.k-map-choice { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:14px; padding:28px; text-align:center; color:#f3efdf; }
+.k-map-choice span { max-width:32ch; }
+.k-map-choice strong { font:400 2rem Georgia,serif; }
+.k-map-choice button { width:auto; }

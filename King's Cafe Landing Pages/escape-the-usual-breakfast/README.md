@@ -14,9 +14,7 @@ From `source/`, run `npm ci`, then `npm run dev` to edit or `npm run build` to u
 
 ## Booking status
 
-This is a design review build. Booking requests are not sent, and no email or SMS is delivered. The visible preview notice remains in place. The thank-you screen uses `?booking=thank-you`, which works with static hosting and browser refresh. No customer details are placed in the URL. Phone and Google Maps links work normally.
-
-Before live bookings, implement and verify a reservation service, its data handling and confirmations. `VITE_RESERVATION_ENDPOINT` is a public frontend setting, never a place for secrets.
+The public GitHub Pages campaign sends requests to the KINGS booking service at `https://kings-cafe-bookings.onrender.com/api/bookings`. A successful response with a saved booking ID opens the receipt. Staff confirm availability. Local hosts require an explicit `VITE_RESERVATION_ENDPOINT` to send requests. Use an isolated database when testing. The project’s `/bookings/` URL opens the staff sign-in on Render.
 
 ## GitHub publishing
 

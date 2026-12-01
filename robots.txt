@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /Kings-Cafe-Landers/
+Sitemap: https://admin-kings-australia.github.io/Kings-Cafe-Landers/sitemap.xml
