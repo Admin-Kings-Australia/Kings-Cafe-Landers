@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {ArrowRight, ArrowUpRight, Check, MapPin, X} from 'lucide-react';
 import './style.css';
 import Escape, {EscapeFAQ, EscapeFooter} from './Escape';
+import {countTraffic} from './traffic';
 import {sendBooking} from './booking-client';
 import {navigationLink} from './kings-map';
 
@@ -22,6 +23,7 @@ function App() {
   const dialog = useRef(null), attempt = useRef(null), busy = useRef(false), firstContact = useRef(null);
   const minDate = localDate(new Date()), maxDate = localDate(new Date(Date.now()+366*86400000));
   useEffect(() => {
+    if (!onReceiptPage()) countTraffic(bookingEndpoint,'page_view');
     const sync = () => setDone(onReceiptPage());
     window.addEventListener('popstate',sync);
     return () => window.removeEventListener('popstate',sync);
@@ -36,7 +38,7 @@ function App() {
     return () => { document.body.style.overflow=''; };
   }, [open]);
   useEffect(() => { if(open && step===2) firstContact.current?.focus(); }, [open,step]);
-  function book() { setStep(1); setError(''); setOpen(true); }
+  function book() { countTraffic(bookingEndpoint,'booking_open'); setStep(1); setError(''); setOpen(true); }
   function change(event) {
     const {name,value} = event.target;
     setData(current => ({...current,[name]:value,...(name==='date' ? {time:''} : {})}));
