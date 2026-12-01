@@ -24,6 +24,9 @@ export function makeHandler({store,password,origins=[],secure=true,trustProxy=fa
     try {
       if(origin && !allowed.has(origin)) return send(403,{error:'Origin not allowed.'});
       if(origin) Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Headers':'Content-Type, Idempotency-Key','Access-Control-Allow-Methods':'GET, POST, PATCH, OPTIONS'});
+      if(url.pathname==='/api/breakfast-traffic' && req.method==='OPTIONS') {
+        return send(204,{}, {'X-Kings-Traffic':'1','Access-Control-Expose-Headers':'X-Kings-Traffic'});
+      }
       if(req.method==='OPTIONS') return send(204,{});
       const session=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('kings_session='))?.slice(14)||'';
       const authenticated=!!store.db.prepare('SELECT 1 FROM sessions WHERE token=? AND expires>?').get(hash(session),Date.now());
@@ -32,6 +35,16 @@ export function makeHandler({store,password,origins=[],secure=true,trustProxy=fa
         let data='';for await(const chunk of req) {data+=chunk;if(Buffer.byteLength(data)>16384) throw Error('Request too large.');}
         return JSON.parse(data);
       };
+      if(req.method==='POST' && url.pathname==='/api/breakfast-traffic') {
+        if(!allowed.has(origin)) return send(403,{error:'Origin required.'});
+        if(limited(req,'traffic',240)) return send(429,{error:'Please try later.'});
+        const data=await readBody();
+        if(!data || Object.keys(data).length!==1 || !['page_view','booking_open'].includes(data.event)) {
+          return send(400,{error:'Unknown event.'});
+        }
+        store.countTraffic(data.event);
+        return send(204,{});
+      }
       if(req.method==='POST'&&url.pathname==='/api/session') {
         if(limited(req,'login',10)) return send(429,{error:'Too many attempts. Try again in 15 minutes.'});
         const body=await readBody();
@@ -52,7 +65,10 @@ export function makeHandler({store,password,origins=[],secure=true,trustProxy=fa
       }
       if(url.pathname.startsWith('/api/')) {
         if(!authenticated) return send(401,{error:'Please sign in.'});
-        if(req.method==='GET'&&url.pathname==='/api/bookings') return send(200,{today:today(),bookings:store.list(url.searchParams.get('date')||today())});
+        if(req.method==='GET'&&url.pathname==='/api/bookings') {
+          const day=url.searchParams.get('date')||today();
+          return send(200,{today:today(),bookings:store.list(day),traffic:store.traffic(day)});
+        }
         if(req.method==='GET'&&/^\/api\/customers\/[\w-]+$/.test(url.pathname)) return send(200,{bookings:store.history(url.pathname.split('/').pop())});
         if(req.method==='PATCH'&&/^\/api\/bookings\/[\w-]+$/.test(url.pathname)) {
           const saved=store.update(url.pathname.split('/').pop(),await readBody());

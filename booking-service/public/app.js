@@ -28,6 +28,7 @@ async function refresh(){
   try{
     const result=await api('/api/bookings?date='+date);
     if(current!==sequence)return;
+    $('traffic').textContent='Breakfast campaign on '+date+' · '+result.traffic.page_view+' page views · '+result.traffic.booking_open+' booking form opens';
     bookings=result.bookings;loggedIn=true;$('login').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;
     render();$('sync').textContent='Updated '+new Intl.DateTimeFormat('en-AU',{hour:'numeric',minute:'2-digit',timeZone:'Australia/Brisbane'}).format(new Date())+' · refreshes every 30s';message('');
   }catch(error){if(current===sequence||!loggedIn){$('sync').textContent='Not connected · displayed bookings may be out of date';message(error.message);}}
@@ -35,7 +36,7 @@ async function refresh(){
 $('login-form').onsubmit=async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;try{await api('/api/session',{method:'POST',body:JSON.stringify({password:e.currentTarget.password.value})});$('login-form').reset();await refresh();}catch(error){message(error.message)}finally{button.disabled=false}};
 $('logout').onclick=async()=>{try{await api('/api/logout',{method:'POST',body:'{}'});signIn();message('Signed out.')}catch(error){message(error.message)}};
 $('refresh').onclick=refresh;
-$('date').onchange=()=>{followToday=$('date').value===brisbaneToday();bookings=[];$('list').textContent='Loading bookings…';for(const id of ['total','guests','pending','arrived'])$(id).textContent='—';refresh();};
+$('date').onchange=()=>{followToday=$('date').value===brisbaneToday();bookings=[];$('traffic').textContent='';$('list').textContent='Loading bookings…';for(const id of ['total','guests','pending','arrived'])$(id).textContent='—';refresh();};
 for(const [id,delta] of [['previous',-1],['next',1]]) $(id).onclick=()=>{const date=new Date($('date').value+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+delta);$('date').value=date.toISOString().slice(0,10);$('date').onchange();};
 $('today').onclick=()=>{$('date').value=brisbaneToday();$('date').onchange();};
 $('search').oninput=render;$('filter').onchange=render;

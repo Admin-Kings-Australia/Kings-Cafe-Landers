@@ -27,3 +27,17 @@ test('staff API requires authentication; session cookie is protected; logout rev
 test('rejects unknown origins and rate limits failed login',async()=>{const s=fixture();try{const h=makeHandler(settings(s));assert.equal((await request(h,'/api/bookings',{method:'POST',origin:'https://evil.example',body:booking()})).status,403);for(let i=0;i<10;i++)assert.equal((await request(h,'/api/session',{method:'POST',body:{password:'wrong'}})).status,401);assert.equal((await request(h,'/api/session',{method:'POST',body:{password:'wrong'}})).status,429);}finally{s.db.close()}});
 test('CORS permits booking key header; API returns saved ID without customer information',async()=>{const s=fixture();try{const h=makeHandler(settings(s));const preflight=await request(h,'/api/bookings',{method:'OPTIONS',origin:'https://cafe.example'});assert.equal(preflight.status,204);assert.match(preflight.headers['Access-Control-Allow-Headers'],/Idempotency-Key/);const date=today(new Date(Date.now()+86400000));const response=await request(h,'/api/bookings',{method:'POST',origin:'https://cafe.example',headers:{'idempotency-key':key},body:booking({date})});assert.equal(response.status,201);assert.equal(response.body.status,'pending');assert.equal(response.body.email,undefined);assert.equal(s.list(date).length,1);}finally{s.db.close()}});
 test('static assets are allowlisted and have no-store security headers',async()=>{const s=fixture();try{const h=makeHandler(settings(s));const r=await request(h,'/bookings');assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'no-store');assert.match(r.headers['Content-Security-Policy'],/frame-ancestors 'none'/);assert.equal((await request(h,'/data/bookings.sqlite')).status,404)}finally{s.db.close()}});
+
+test('traffic stores only allowed daily counts and never accepts guest fields',async()=>{
+  const store=fixture();
+  try {
+    const handler=makeHandler(settings(store));
+    const url='/api/breakfast-traffic', origin='https://cafe.example';
+    const post=body=>request(handler,url,{method:'POST',origin,body});
+    assert.equal((await request(handler,url,{method:'OPTIONS',origin})).headers['X-Kings-Traffic'],'1');
+    assert.equal((await post({event:'page_view'})).status,204);
+    assert.equal((await post({event:'page_view',email:'test@example.com'})).status,400);
+    assert.equal((await post({event:'unknown'})).status,400);
+    assert.deepEqual(store.traffic(today()),{page_view:1,booking_open:0});
+  } finally { store.db.close(); }
+});

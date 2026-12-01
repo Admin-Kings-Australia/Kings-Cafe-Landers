@@ -41,9 +41,23 @@ export function openStore(path) {
     CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL REFERENCES customers(id),name TEXT NOT NULL,date TEXT NOT NULL,time TEXT NOT NULL,guests INTEGER NOT NULL,notes TEXT NOT NULL,staff_notes TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending',attribution TEXT NOT NULL,created_at TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,request_key TEXT NOT NULL UNIQUE,payload_hash TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS booking_date ON bookings(date,time);
     CREATE INDEX IF NOT EXISTS booking_customer ON bookings(customer_id,date);
+    CREATE TABLE IF NOT EXISTS breakfast_traffic(
+      day TEXT NOT NULL, event TEXT NOT NULL, total INTEGER NOT NULL,
+      PRIMARY KEY(day,event));
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,expires INTEGER NOT NULL);`);
   return {
     db,
+    countTraffic(event) {
+      db.prepare(`INSERT INTO breakfast_traffic(day,event,total) VALUES(?,?,1)
+        ON CONFLICT(day,event) DO UPDATE SET total=total+1`).run(today(),event);
+    },
+    traffic(day) {
+      const totals={page_view:0,booking_open:0};
+      for(const row of db.prepare('SELECT event,total FROM breakfast_traffic WHERE day=?').all(day)) {
+        totals[row.event]=row.total;
+      }
+      return totals;
+    },
     create(input,key,now=new Date()) {
       if(typeof key!=='string'|| !/^[a-zA-Z0-9_-]{16,100}$/.test(key)) throw Error('A valid request key is required.');
       // Check retries before time validation: a saved request remains retrievable after its slot passes.
