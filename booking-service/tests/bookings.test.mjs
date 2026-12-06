@@ -42,3 +42,24 @@ test('traffic stores only allowed daily counts and never accepts guest fields',a
     assert.deepEqual(store.traffic(today()),{page_view:1,booking_open:0});
   } finally { store.db.close(); }
 });
+test('received report counts Brisbane creation dates across sittings and pages, including cancelled bookings',async()=>{
+  const s=fixture();
+  try {
+    const input=booking({date:'2026-11-22'});
+    s.create(input,key+'before',new Date('2026-11-15T13:59:59.999Z'));
+    for(let i=0;i<52;i++) s.create(input,key+'each'+i,new Date('2026-11-15T14:00:00Z'));
+    const last=s.create(input,key+'last',new Date('2026-11-16T13:59:59.999Z'));
+    s.update(last.id,{status:'cancelled',version:1,staff_notes:''});
+    s.create(input,key+'after',new Date('2026-11-16T14:00:00Z'));
+    const report=s.received('2026-11-16','2026-11-16');
+    assert.equal(report.total,53);assert.equal(report.pages,2);assert.equal(report.rows.length,50);
+    assert.equal(report.rows[0].id,last.id);assert.equal(report.rows[0].day_total,53);
+    assert.equal(report.rows[0].status,'cancelled');assert.equal(report.rows[0].received_day,'2026-11-16');
+    const second=s.received('2026-11-16','2026-11-16',2);
+    assert.equal(second.rows.length,3);assert.equal(new Set([...report.rows,...second.rows].map(b=>b.id)).size,53);
+    assert.equal(s.received(null,null).total,55);
+    assert.equal(s.list('2026-11-16').length,0);assert.equal(s.list('2026-11-22').length,55);
+    assert.throws(()=>s.received('2026-11-23','2026-11-19'));
+    for(const path of ['/api/bookings/calendar','/api/bookings/received']) assert.equal((await request(makeHandler(settings(s)),path)).status,401);
+  } finally {s.db.close();}
+});

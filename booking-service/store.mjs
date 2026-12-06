@@ -92,6 +92,32 @@ export function openStore(path) {
     recent() {
       return db.prepare('SELECT id,name,date,time,guests,status,created_at FROM bookings ORDER BY created_at DESC,rowid DESC LIMIT 30').all();
     },
+    received(from, to, page = 1) {
+      if ((from && !validDate(from)) || (to && !validDate(to)) || (from && to && from > to)) {
+        throw Error('Choose a valid received date range.');
+      }
+      if (!Number.isSafeInteger(page) || page < 1) throw Error('Invalid page.');
+      const filters = [], args = [];
+      if (from) {
+        filters.push('created_at >= ?');
+        args.push(new Date(from + 'T00:00:00+10:00').toISOString());
+      }
+      if (to) {
+        filters.push('created_at < ?');
+        args.push(new Date(Date.parse(to + 'T00:00:00+10:00') + 86400000).toISOString());
+      }
+      const where = filters.length ? 'WHERE ' + filters.join(' AND ') : '';
+      const total = db.prepare(`SELECT COUNT(*) AS count FROM bookings ${where}`).get(...args).count;
+      const pageSize = 50;
+      const pages = Math.max(1, Math.ceil(total / pageSize));
+      const currentPage = Math.min(page, pages);
+      const rows = db.prepare(`SELECT id,name,date,time,guests,status,created_at,
+        date(created_at, '+10 hours') AS received_day,
+        COUNT(*) OVER (PARTITION BY date(created_at, '+10 hours')) AS day_total
+        FROM bookings ${where} ORDER BY created_at DESC,rowid DESC LIMIT ? OFFSET ?`)
+        .all(...args, pageSize, (currentPage - 1) * pageSize);
+      return {total, page: currentPage, pages, rows};
+    },
     calendar(day) {
       if(!validDate(day)) throw Error('Invalid calendar date.');
       return db.prepare(`SELECT date,COUNT(*) total FROM bookings WHERE date>=? AND date<date(?, '+1 month') GROUP BY date ORDER BY date`).all(day.slice(0,7)+'-01',day.slice(0,7)+'-01');

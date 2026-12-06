@@ -74,9 +74,19 @@ export function makeHandler({store,pin,origins=[],secure=true,trustProxy=false})
       }
       if(url.pathname.startsWith('/api/')) {
         if(!authenticated) return send(401,{error:'Please sign in.'});
+        if(req.method==='GET' && url.pathname==='/api/bookings/received') {
+          const params=url.searchParams;
+          return send(200,store.received(params.get('from'),params.get('to'),Number(params.get('page') ?? 1)));
+        }
+        if(req.method==='GET' && url.pathname==='/api/bookings/calendar') {
+          return send(200,{calendar:store.calendar(url.searchParams.get('date') || today())});
+        }
         if(req.method==='GET'&&url.pathname==='/api/bookings') {
           const day=url.searchParams.get('date')||today();
-          return send(200,{today:today(),bookings:store.list(day),traffic:store.traffic(day),recent:store.recent(),calendar:store.calendar(day)});
+          const daily={today:today(),bookings:store.list(day),traffic:store.traffic(day)};
+          // Keep open staff tabs from the previous release working while they refresh.
+          if(url.searchParams.get('view')!=='daily') Object.assign(daily,{recent:store.recent(),calendar:store.calendar(day)});
+          return send(200,daily);
         }
         if(req.method==='GET'&&/^\/api\/customers\/[\w-]+$/.test(url.pathname)) return send(200,{bookings:store.history(url.pathname.split('/').pop())});
         if(req.method==='PATCH'&&/^\/api\/bookings\/[\w-]+$/.test(url.pathname)) {
@@ -85,7 +95,7 @@ export function makeHandler({store,pin,origins=[],secure=true,trustProxy=false})
         }
         return send(404,{error:'Not found.'});
       }
-      const files={'/bookings':'index.html','/bookings/':'index.html','/bookings/app.js':'app.js','/bookings/style.css':'style.css','/bookings/logo.png':'logo.png'};
+      const files={'/bookings':'index.html','/bookings/':'index.html','/bookings/new':'index.html','/bookings/calendar':'index.html','/bookings/new/':'index.html','/bookings/calendar/':'index.html','/bookings/app.js':'app.js','/bookings/style.css':'style.css','/bookings/logo.png':'logo.png'};
       if(req.method==='GET'&&files[url.pathname]) {
         const file=files[url.pathname];const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',png:'image/png'};
         const data=readFileSync(resolve(here,'public',file));res.writeHead(200,{...headers,'Content-Type':types[file.split('.').pop()]});return res.end(data);
