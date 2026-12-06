@@ -88,9 +88,10 @@ export const moreReviews = [
     "source": "https://maps.app.goo.gl/FZMC6q77i89NgKHa9"
   }
 ];
-// Venue-wide Google Maps rating verified on 16 November 2026: 4.6 from 76 reviews.
-export const rating={score:4.6,count:76,source:'https://maps.app.goo.gl/FZMC6q77i89NgKHa9'};
+// Venue-wide Google Maps rating verified on 6 December 2026: 4.6 from 84 reviews.
+export const rating={score:4.6,count:84,source:'https://maps.app.goo.gl/FZMC6q77i89NgKHa9'};
 export const directions='https://www.google.com/maps/dir/?api=1&destination=KINGS+Cafe+10A+Frank+Street+Labrador+QLD+4215';
+export const groupQuestion = 'Can I book for my family or a larger group?';
 export const questions = [
   [
     "What’s included in the free coffee offer?",
@@ -118,18 +119,18 @@ export const questions = [
   ],
   [
     "Can I visit without a booking?",
-    "For a same-day visit, call 0436 340 324 to check whether a table is available."
+    "Yes, walk-ins are welcome. Come in and our team will help you find a table."
   ],
   [
     "How do I book a breakfast table?",
     "Select “Book Your Breakfast Table Now” and follow the booking steps. Your reservation is for a table, so you can choose your meal when you visit."
   ],
   [
-    "Can I book for my family or a larger group?",
-    "Let us know how many people are joining you and any seating needs. The team can advise what can be accommodated. Our kids’ menu is for children aged 12 and under."
+    groupQuestion,
+    "Yes. Tell us how many guests are coming and what seating you need. Our team will confirm the details with you and reserve your table."
   ],
   [
     "What time does the breakfast kitchen close?",
-    "Call 0436 340 324 to check the last breakfast orders for your chosen day before travelling."
+    "The breakfast kitchen closes at 12 pm (noon). We serve our lunch menu after that."
   ]
 ];

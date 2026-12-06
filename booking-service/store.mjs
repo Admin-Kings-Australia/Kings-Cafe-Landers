@@ -23,7 +23,7 @@ export function validate(input, now = new Date()) {
   if(!/^(07|08|09|10|11):(00|30)$/.test(time)) throw Error('Choose a breakfast time from 7:00 to 11:30.');
   if(new Date(`${date}T${time}:00+10:00`) <= now) throw Error('Please choose a future time.');
   const guests=Number(input.guests);
-  if(!Number.isInteger(guests)||guests<1||guests>12) throw Error('Choose between 1 and 12 guests.');
+  if(!['string','number'].includes(typeof input.guests)||!Number.isSafeInteger(guests)||guests<1) throw Error('Enter the number of guests as a positive whole number.');
   const notes=text('notes',1000,false);
   const attribution={};
   for(const key of ['campaign','landing_path','utm_source','utm_medium','utm_campaign','utm_content','utm_term','gclid','gbraid','wbraid','fbclid']) {

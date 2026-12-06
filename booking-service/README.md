@@ -65,7 +65,7 @@ Send JSON to `POST /api/bookings`, with `Content-Type: application/json` and `Id
 
 Successful response: `201 {"id":"...","status":"pending","replayed":false}`. An identical retry returns 200 and the existing ID/status. Do not show a successful submission or fire a conversion until a valid saved receipt returns. No customer details go in the thank-you URL. Attribution captures landing-time parameters only; no ad pixels, ad-platform uploads or marketing consent are introduced.
 
-Current rules mirror the existing form: 1–12 guests, half-hour slots 07:00–11:30 Brisbane time, future times within the next 366 days. These are **request slots, not capacity/availability guarantees**. Confirm service hours with the café before launch. All requests require staff confirmation. Notes limit is 1,000 characters; private staff notes 2,000. Local Australian numbers are normalized to +61; international numbers need a country code.
+Current rules mirror the existing form: a positive whole-number guest count, half-hour slots 07:00–11:30 Brisbane time, future times within the next 366 days. These are **request slots, not capacity/availability guarantees**. Breakfast service finishes at noon, followed by the lunch menu. All requests require staff confirmation. Notes limit is 1,000 characters; private staff notes 2,000. Local Australian numbers are normalized to +61; international numbers need a country code.
 
 ## Staff use
 

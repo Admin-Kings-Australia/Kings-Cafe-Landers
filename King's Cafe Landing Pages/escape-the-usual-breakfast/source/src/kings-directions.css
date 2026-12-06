@@ -25,3 +25,21 @@
 .k-map-choice span { max-width:32ch; }
 .k-map-choice strong { font:400 2rem Georgia,serif; }
 .k-map-choice button { width:auto; }
+.k-route-panel #drive-origin {width:100%;height:48px;border:1px solid #9ca495;border-radius:4px;color:#263229;background:#fff;padding:10px 12px;font:16px 'DM Sans',sans-serif}
+.k-quick-starts button[aria-pressed=true] {background:#2b392d;color:white;border-color:#2b392d}
+.drive-panel {display:flex;align-items:center;background:#dde1da;min-width:0;color:#243329;scroll-margin-block:12px}
+.drive-map {width:100%;background:#eceee8}
+.drive-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:#28382f;color:white;text-align:left}
+.drive-heading span,.drive-heading strong {display:block}
+.drive-heading span {font-size:12px;color:#e3e9df}
+.drive-heading b {white-space:nowrap;color:#f5cba0}
+.drive-canvas {position:relative;overflow:hidden}
+.drive-canvas svg {display:block;width:100%;height:auto}
+.drive-start {text-anchor:middle;font-weight:700;fill:#25342c;font-size:16px;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+.drive-motion {position:absolute;bottom:10px;right:10px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:white;color:#25342c;border:1px solid #97a093}
+.drive-motion svg {width:16px;height:16px}
+.drive-credits {display:block;font-size:11px;line-height:1.5;padding:6px 10px;background:#fff;color:#404b41}
+.drive-credits a {color:inherit;text-underline-offset:2px}
+.drive-choices {display:grid;gap:5px;margin-top:10px}
+.drive-choices button {background:white;color:#25342c;border:1px solid #aab1a5;text-align:left;min-height:42px;padding:8px}
+@media(prefers-reduced-motion:reduce){.drive-marker {display:none}}

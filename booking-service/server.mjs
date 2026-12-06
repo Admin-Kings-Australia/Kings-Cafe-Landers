@@ -84,17 +84,18 @@ export function makeHandler({store,password,origins=[],secure=true,trustProxy=fa
       if(['GET','HEAD'].includes(req.method)) {
         const legacy='/escape-the-usual-breakfast';
         if(url.pathname===legacy || url.pathname.startsWith(legacy+'/')) {
-          const target='/'+url.pathname.slice(legacy.length).replace(/^\/+/, '')+url.search;
+          const asset=url.pathname.slice(legacy.length).replace(/^\/+/, '');
+          const target=(asset ? '/'+asset : '/free-coffee/')+url.search;
           res.writeHead(301,{...headers,Location:target});return res.end();
         }
         const root=resolve(here,'landing');
-        const page={'/':'index.html','/privacy/':'privacy/index.html','/terms/':'terms/index.html'};
-        if(['/privacy','/terms'].includes(url.pathname)) {
+        const page={'/':'index.html','/free-coffee/':'free-coffee/index.html','/privacy/':'privacy/index.html','/terms/':'terms/index.html'};
+        if(['/privacy','/terms','/free-coffee'].includes(url.pathname)) {
           res.writeHead(301,{...headers,Location:url.pathname+'/'+url.search});return res.end();
         }
         const name=page[url.pathname] || url.pathname.slice(1);
         const file=resolve(root,name);
-        const types={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',jpg:'image/jpeg',png:'image/png',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',woff2:'font/woff2',xml:'application/xml',txt:'text/plain'};
+        const types={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',jpg:'image/jpeg',png:'image/png',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',gz:'application/gzip',woff2:'font/woff2',xml:'application/xml',txt:'text/plain'};
         const type=types[name.split('.').pop()];
         const found=file.startsWith(root+'/') && type && existsSync(file) && statSync(file).isFile();
         const resource=found ? file : resolve(root,'404.html');

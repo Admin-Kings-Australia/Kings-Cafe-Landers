@@ -7,9 +7,12 @@ import {countTraffic} from './traffic';
 import {sendBooking} from './booking-client';
 import {navigationLink} from './kings-map';
 
-const campaignName = 'escape-the-usual-breakfast';
+const showOffer = /^\/free-coffee\/?$/.test(location.pathname);
+const campaignName = showOffer ? 'escape-the-usual-breakfast' : 'homepage';
 const bookingEndpoint = import.meta.env.VITE_RESERVATION_ENDPOINT ||
   (location.hostname === 'admin-kings-australia.github.io' ? 'https://kings-cafe-bookings.onrender.com/api/bookings' : '');
+const landingTitle = document.title;
+const landingDescription = document.querySelector('meta[name="description"]').content;
 const emptyBooking = {name:'', phone:'', email:'', date:'', time:'', guests:'2', notes:''};
 const slots = ['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30'];
 const localDate = date => new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
@@ -30,8 +33,8 @@ function App() {
     return () => window.removeEventListener('popstate',sync);
   }, []);
   useEffect(() => {
-    document.title = done ? 'Booking request received | KINGS Café' : 'Lebanese & Middle Eastern Breakfast in Labrador, Gold Coast | KINGS Café';
-    document.querySelector('meta[name="description"]').content = done ? 'Your breakfast table request has reached KINGS Café. The team will contact you to confirm availability.' : 'Visit KINGS Café at 10A Frank Street in Labrador, Gold Coast, for Lebanese breakfast, Turkish eggs, fatteh and barista coffee. View the menu and request a table.';
+    document.title = done ? 'Booking request received | KINGS Café' : landingTitle;
+    document.querySelector('meta[name="description"]').content = done ? 'Your breakfast table request has reached KINGS Café. The team will contact you to confirm availability.' : landingDescription;
   }, [done]);
   useEffect(() => {
     if(open) { dialog.current.showModal(); document.body.style.overflow='hidden'; }
@@ -70,16 +73,16 @@ function App() {
   return <div className="escape-shell"><main>{done ? <>
     <section className="thank-you section"><div className="check-circle"><Check/></div><h1>Your booking request has been received</h1>
       <p>Our team will contact you to confirm availability.</p><div className="directions"><MapPin/><h2>Find KINGS in Labrador</h2><p>10A Frank Street, Labrador QLD 4215</p><a className="cta" href={navigationLink()}>Get directions <ArrowUpRight size={18}/></a></div>
-    </section><div className="escape-page"><EscapeFAQ/><EscapeFooter/></div></> : <Escape book={book} bookingOpen={open}/>}</main>
+    </section><div className="escape-page"><EscapeFAQ showOffer={showOffer} book={book}/><EscapeFooter/></div></> : <Escape showOffer={showOffer} book={book} bookingOpen={open}/>}</main>
     <dialog ref={dialog} aria-labelledby="booking-title" onCancel={e=>{if(busy.current)e.preventDefault();else setOpen(false);}} onClick={e=>{if(e.target===dialog.current && !busy.current)setOpen(false);}}>
       <button className="close" aria-label="Close booking" disabled={sending} onClick={()=>setOpen(false)}><X/></button>
-      {open && <><div className="modal-image"><img src="./images/lebanese-sm.webp" alt="Lebanese breakfast at KINGS"/><span>Your Next Kings Morning <em>Starts Here</em></span></div>
+      {open && <><div className="modal-image"><img src="/images/lebanese-sm.webp" alt="Lebanese breakfast at KINGS"/><span>Your Next Kings Morning <em>Starts Here</em></span></div>
       <div className="modal-body"><span className="eyebrow">Your breakfast table · Step {step} of 2</span><h2 id="booking-title">{step===1?'Choose your breakfast date':'Your contact details'}</h2>
       <p>{step===1?'Choose your preferred date, time and number of guests. All times are Queensland local time.':'Our team will contact you to confirm your table.'}</p>
       <div className="progress" aria-hidden="true"><i/><i className={step===2?'active':''}/></div>
       <form onSubmit={submit}><fieldset disabled={sending}>
       {step===1 ? <><div className="field-row"><label>Preferred date<input name="date" type="date" required min={minDate} max={maxDate} value={data.date} onChange={change}/></label>
-      <label>Guests<select name="guests" value={data.guests} onChange={change}>{Array.from({length:12},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select></label></div>
+      <label>Guests<input type="number" name="guests" required min="1" step="1" inputMode="numeric" value={data.guests} onChange={change}/></label></div>
       <label>Preferred time<select name="time" required value={data.time} onChange={change}><option value="">Select a time</option>{slots.map(time=><option key={time} disabled={!!data.date && !futureSlot(data.date,time)}>{time}</option>)}</select></label>
       <label>Seating requests <small>(optional)</small><textarea name="notes" maxLength={1000} value={data.notes} onChange={change} placeholder="For example, a high chair"/></label></> :
       <><label>Full name<input ref={firstContact} name="name" autoComplete="name" required maxLength={100} value={data.name} onChange={change}/></label>
