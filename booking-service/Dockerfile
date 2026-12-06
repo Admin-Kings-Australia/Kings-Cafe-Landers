@@ -8,7 +8,10 @@ RUN npm run build:domain
 
 FROM node:22-bookworm-slim
 WORKDIR /app
-COPY --chown=node:node booking-service/package.json booking-service/server.mjs booking-service/store.mjs ./
+COPY booking-service/package*.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY --chown=node:node booking-service/*.mjs ./
+COPY ["King's Cafe Landing Pages/escape-the-usual-breakfast/source/src/kings-map.js", "/King's Cafe Landing Pages/escape-the-usual-breakfast/source/src/kings-map.js"]
 COPY --chown=node:node booking-service/public ./public
 COPY --from=landing --chown=node:node /build/dist ./landing
 RUN mkdir /data && chown node:node /data

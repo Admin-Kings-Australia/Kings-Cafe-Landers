@@ -127,7 +127,7 @@ export const questions = [
   ],
   [
     groupQuestion,
-    "Yes. Tell us how many guests are coming and what seating you need. Our team will confirm the details with you and reserve your table."
+    "Yes. Tell us how many guests are coming and what seating you need. Your table is confirmed when you complete the booking form."
   ],
   [
     "What time does the breakfast kitchen close?",

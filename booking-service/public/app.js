@@ -5,7 +5,7 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 let bookings=[],followToday=true,loggedIn=false,sequence=0;
 $('date').value=brisbaneToday();
 function message(text){$('message').textContent=text;}
-function signIn(){loggedIn=false;sequence++;bookings=[];$('list').replaceChildren();$('detail-content').replaceChildren();$('details').close();$('workspace').hidden=true;$('logout').hidden=true;$('login').hidden=false;}
+function signIn(){loggedIn=false;sequence++;bookings=[];$('recent').replaceChildren();$('calendar').replaceChildren();$('list').replaceChildren();$('detail-content').replaceChildren();$('details').close();$('workspace').hidden=true;$('logout').hidden=true;$('login').hidden=false;}
 async function api(path,options={}) {
   const r=await fetch(path,{...options,headers:{'Content-Type':'application/json',...options.headers}});
   const value=await r.json();
@@ -29,11 +29,12 @@ async function refresh(){
     const result=await api('/api/bookings?date='+date);
     if(current!==sequence)return;
     $('traffic').textContent='Breakfast campaign on '+date+' · '+result.traffic.page_view+' page views · '+result.traffic.booking_open+' booking form opens';
+    renderOverview(result,date);
     bookings=result.bookings;loggedIn=true;$('login').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;
     render();$('sync').textContent='Updated '+new Intl.DateTimeFormat('en-AU',{hour:'numeric',minute:'2-digit',timeZone:'Australia/Brisbane'}).format(new Date())+' · refreshes every 30s';message('');
   }catch(error){if(current===sequence||!loggedIn){$('sync').textContent='Not connected · displayed bookings may be out of date';message(error.message);}}
 }
-$('login-form').onsubmit=async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;try{await api('/api/session',{method:'POST',body:JSON.stringify({password:e.currentTarget.password.value})});$('login-form').reset();await refresh();}catch(error){message(error.message)}finally{button.disabled=false}};
+$('login-form').onsubmit=async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;try{await api('/api/session',{method:'POST',body:JSON.stringify({pin:e.currentTarget.pin.value})});$('login-form').reset();await refresh();}catch(error){message(error.message)}finally{button.disabled=false}};
 $('logout').onclick=async()=>{try{await api('/api/logout',{method:'POST',body:'{}'});signIn();message('Signed out.')}catch(error){message(error.message)}};
 $('refresh').onclick=refresh;
 $('date').onchange=()=>{followToday=$('date').value===brisbaneToday();bookings=[];$('traffic').textContent='';$('list').textContent='Loading bookings…';for(const id of ['total','guests','pending','arrived'])$(id).textContent='—';refresh();};
@@ -50,3 +51,30 @@ $('list').onclick=async e=>{
 };
 function tick(){if(!loggedIn||document.hidden)return;if(followToday&&$('date').value!==brisbaneToday()){$('date').value=brisbaneToday();}refresh();}
 setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});refresh();
+
+function selectDay(day) {
+  $('date').value=day;
+  $('filter').value='all';
+  $('search').value='';
+  $('date').onchange();
+}
+function renderOverview(result,day) {
+  const month=day.slice(0,7);
+  const first=new Date(month+'-01T12:00:00Z');
+  const dateText=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+  $('recent').innerHTML=result.recent.length?result.recent.map(b=>`<button class="recent-item" data-day="${escape(b.date)}"><strong>${escape(b.name)}</strong><span>${dateText.format(new Date(b.date+'T12:00:00Z'))} · ${escape(b.time)} · ${b.guests} guest${b.guests===1?'':'s'} · ${labels[b.status]}</span></button>`).join(''):'No bookings yet.';
+  $('month-title').textContent=first.toLocaleString('en-AU',{month:'long',year:'numeric',timeZone:'UTC'});
+  const counts=new Map(result.calendar.map(row=>[row.date,row.total]));
+  const cells=['Mo','Tu','We','Th','Fr','Sa','Su'].map(name=>'<span>'+name+'</span>');
+  cells.push('<i></i>'.repeat((first.getUTCDay()+6)%7));
+  for(let i=1;first.toISOString().startsWith(month);i++,first.setUTCDate(i)) {
+    const key=first.toISOString().slice(0,10),n=counts.get(key)||0;
+    cells.push(`<button data-day="${key}" aria-label="${key}, ${n} bookings" aria-pressed="${key===day}">${i}${n?`<small>${n}</small>`:''}</button>`);
+  }
+  $('calendar').innerHTML=cells.join('');
+}
+for(const id of ['recent','calendar']) $(id).onclick=e=>{const day=e.target.closest('[data-day]')?.dataset.day;if(day)selectDay(day)};
+for(const [id,offset] of [['month-prev',-1],['month-next',1]]) $(id).onclick=()=>{
+  const month=new Date($('date').value.slice(0,7)+'-01T12:00:00Z');
+  month.setUTCMonth(month.getUTCMonth()+offset);selectDay(month.toISOString().slice(0,10));
+};

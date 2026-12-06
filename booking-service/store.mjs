@@ -1,3 +1,4 @@
+import {queueBookingEmails} from './mail-schedule.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, createHash } from 'node:crypto';
 export const today = (now = new Date()) => new Intl.DateTimeFormat('en-CA', {timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
@@ -44,6 +45,10 @@ export function openStore(path) {
     CREATE TABLE IF NOT EXISTS breakfast_traffic(
       day TEXT NOT NULL, event TEXT NOT NULL, total INTEGER NOT NULL,
       PRIMARY KEY(day,event));
+    CREATE TABLE IF NOT EXISTS pin_attempts(id INTEGER PRIMARY KEY,attempts INTEGER NOT NULL,until INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS booking_mail(booking_id TEXT NOT NULL REFERENCES bookings(id),kind TEXT NOT NULL,due INTEGER NOT NULL,expires INTEGER NOT NULL,next_try INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL DEFAULT 'waiting',PRIMARY KEY(booking_id,kind));
+    CREATE INDEX IF NOT EXISTS mail_ready ON booking_mail(state,next_try);
+    CREATE INDEX IF NOT EXISTS booking_created ON bookings(created_at DESC);
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,expires INTEGER NOT NULL);`);
   return {
     db,
@@ -72,8 +77,9 @@ export function openStore(path) {
       try {
         db.prepare('INSERT OR IGNORE INTO customers VALUES(?,?,?)').run(randomUUID(),b.email,b.phone);
         const customer=db.prepare('SELECT id FROM customers WHERE email=? AND phone=?').get(b.email,b.phone);
-        db.prepare('INSERT INTO bookings(id,customer_id,name,date,time,guests,notes,attribution,created_at,request_key,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(id,customer.id,b.name,b.date,b.time,b.guests,b.notes,JSON.stringify(b.attribution),now.toISOString(),key,hash);
-        db.exec('COMMIT');return {id,status:'pending',replayed:false};
+        db.prepare(`INSERT INTO bookings(id,customer_id,name,date,time,guests,notes,status,attribution,created_at,request_key,payload_hash) VALUES(?,?,?,?,?,?,?,'confirmed',?,?,?,?)`).run(id,customer.id,b.name,b.date,b.time,b.guests,b.notes,JSON.stringify(b.attribution),now.toISOString(),key,hash);
+        queueBookingEmails(db,id,b,now);
+        db.exec('COMMIT');return {id,status:'confirmed',replayed:false};
       } catch(error) {db.exec('ROLLBACK');throw error;}
     },
     list(date) {
@@ -83,10 +89,26 @@ export function openStore(path) {
         (SELECT COUNT(*) FROM bookings h WHERE h.customer_id=b.customer_id AND h.status='arrived') visit_count
         FROM bookings b JOIN customers c ON c.id=b.customer_id WHERE b.date=? ORDER BY b.time,b.created_at`).all(date);
     },
+    recent() {
+      return db.prepare('SELECT id,name,date,time,guests,status,created_at FROM bookings ORDER BY created_at DESC,rowid DESC LIMIT 30').all();
+    },
+    calendar(day) {
+      if(!validDate(day)) throw Error('Invalid calendar date.');
+      return db.prepare(`SELECT date,COUNT(*) total FROM bookings WHERE date>=? AND date<date(?, '+1 month') GROUP BY date ORDER BY date`).all(day.slice(0,7)+'-01',day.slice(0,7)+'-01');
+    },
     history(id) {return db.prepare('SELECT id,name,date,time,guests,status,notes FROM bookings WHERE customer_id=? ORDER BY date DESC,time DESC').all(id);},
     update(id,{status,staff_notes,version}) {
       if(!statuses.includes(status)||typeof staff_notes!=='string'||staff_notes.length>2000||!Number.isInteger(version)) throw Error('Invalid update.');
-      return db.prepare('UPDATE bookings SET status=?,staff_notes=?,version=version+1 WHERE id=? AND version=?').run(status,staff_notes.trim(),id,version).changes>0;
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const before=db.prepare('SELECT status,date,time FROM bookings WHERE id=?').get(id);
+        const changed=db.prepare('UPDATE bookings SET status=?,staff_notes=?,version=version+1 WHERE id=? AND version=?').run(status,staff_notes.trim(),id,version).changes>0;
+        if(changed && status!==before.status) {
+          if(status==='confirmed') queueBookingEmails(db,id,before,new Date());
+          else db.prepare("UPDATE booking_mail SET state='skipped' WHERE booking_id=? AND state='waiting'").run(id);
+        }
+        db.exec('COMMIT');return changed;
+      } catch(error) {db.exec('ROLLBACK');throw error;}
     }
   };
 }

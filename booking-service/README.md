@@ -1,18 +1,22 @@
 # KINGS booking book
 
-A small Node.js service with SQLite storage and a responsive staff page. No backend npm dependencies. Requires Node 22.13+ (tested on 22.23.1); Node 22 still labels its built-in SQLite module experimental.
+A small Node.js service with SQLite storage and a responsive staff page. Booking email is delivered through Google Workspace when configured. Requires Node 22.13+ (tested on 22.23.1); Node 22 still labels its built-in SQLite module experimental.
 
 ## Run locally
 
 From `booking-service/`:
 
 ```sh
-export STAFF_PASSWORD='replace-with-a-unique-long-password'
+npm ci
 export ALLOWED_ORIGINS='http://localhost:4174'
 npm start
 ```
 
 Open `http://localhost:4174/bookings`. Set `DATABASE_PATH` to choose storage; default is `./data/bookings.sqlite`. No sample guests are inserted. For local Vite form testing, add its exact origin to `ALLOWED_ORIGINS` and set `VITE_RESERVATION_ENDPOINT=http://localhost:4174/api/bookings` in the campaign’s ignored `.env.local`, then restart Vite. Use test contacts only while verifying.
+
+The shared four-digit PIN is generated beside the database in a mode-0600 file named `staff-pin`. A manager can read it in the private Render shell or set a replacement using the `STAFF_PIN` environment secret.
+
+To enable mail, set `GOOGLE_MAIL_APP_PASSWORD` privately for `info@kingsaustralia.com`. Delivery uses authenticated SMTP over TLS. The SQLite queue records confirmation, three-days-before, one-day-before and previous-evening messages for new reservations.
 
 ## Deploy the landing page and bookings together
 
@@ -22,7 +26,7 @@ From the **repository root**, build with:
 docker build -f booking-service/Dockerfile -t kings-bookings .
 ```
 
-Run this image on one Node/container host behind HTTPS, attach a **persistent volume at `/data`**, and provide `STAFF_PASSWORD` (unique, 16+ characters) and `ALLOWED_ORIGINS` (exact HTTPS origin of your site). The image listens on port 4174. Use the host’s secret settings, not frontend variables or committed files. Mount ownership must allow the container’s `node` user (UID 1000) to write.
+Run this image on one Node/container host behind HTTPS, attach a **persistent volume at `/data`**, and provide `ALLOWED_ORIGINS` (exact HTTPS origin of your site). The image listens on port 4174. Use the host’s secret settings, not frontend variables or committed files. Mount ownership must allow the container’s `node` user (UID 1000) to write.
 
 Routes:
 
@@ -37,7 +41,7 @@ Use one running instance with one durable disk. Do not use ephemeral/serverless 
 
 Alternatively keep landing pages on their current host, point their `VITE_RESERVATION_ENDPOINT` to `https://YOUR-BOOKING-HOST/api/bookings`, and allow each landing-page origin. Serve staff page and staff API on the same host so secure session cookies work. If you want `/bookings` on the original domain, route `/bookings`, `/bookings/*` and `/api/*` to this service through that domain’s reverse proxy, or host the supplied combined image there. GitHub Pages has no reverse-proxy or Node runtime.
 
-`NODE_ENV=production` makes staff cookies Secure: HTTPS is required. `TRUST_PROXY=true` is only for a trusted proxy that overwrites `X-Forwarded-For`; otherwise leave false. Without it, rate limits apply to the proxy’s IP, which may group visitors together. Tune deployment rate limits after testing real traffic. Current limits are 10 staff login attempts and 30 booking submissions per IP per 15 minutes; limits reset on restart. Internet exposure should include the host’s standard request/body/time limits and abuse controls.
+`NODE_ENV=production` makes staff cookies Secure: HTTPS is required. `TRUST_PROXY=true` is only for a trusted proxy that overwrites `X-Forwarded-For`; otherwise leave false. Without it, rate limits apply to the proxy’s IP, which may group visitors together. Tune deployment rate limits after testing real traffic. Five incorrect PINs lock sign-in for 15 minutes across all devices. The lock survives restarts. Booking submissions are limited to 30 per IP per 15 minutes. Internet exposure should include the host’s standard request/body/time limits and abuse controls.
 
 ## Connect any campaign
 
@@ -63,7 +67,7 @@ Send JSON to `POST /api/bookings`, with `Content-Type: application/json` and `Id
 }
 ```
 
-Successful response: `201 {"id":"...","status":"pending","replayed":false}`. An identical retry returns 200 and the existing ID/status. Do not show a successful submission or fire a conversion until a valid saved receipt returns. No customer details go in the thank-you URL. Attribution captures landing-time parameters only; no ad pixels, ad-platform uploads or marketing consent are introduced.
+Successful response: `201 {"id":"...","status":"confirmed","replayed":false}`. An identical retry returns 200 and the existing ID/status. Do not show a successful submission or fire a conversion until a valid saved receipt returns. No customer details go in the thank-you URL. Attribution captures landing-time parameters only; no ad pixels, ad-platform uploads or marketing consent are introduced.
 
 Current rules mirror the existing form: a positive whole-number guest count, half-hour slots 07:00–11:30 Brisbane time, future times within the next 366 days. These are **request slots, not capacity/availability guarantees**. Breakfast service finishes at noon, followed by the lunch menu. All requests require staff confirmation. Notes limit is 1,000 characters; private staff notes 2,000. Local Australian numbers are normalized to +61; international numbers need a country code.
 

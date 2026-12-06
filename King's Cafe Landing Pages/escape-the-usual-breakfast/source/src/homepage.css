@@ -20,12 +20,12 @@
 .home-frame {position:relative;aspect-ratio:1;overflow:hidden;border-radius:10px;background:#373a33;touch-action:pan-y pinch-zoom}
 .home-slide-img,.home-map,.home-map-base {display:block;width:100%;height:100%;object-fit:cover}
 .home-gallery-next {
-  position:absolute;top:12px;right:12px;width:48px;height:48px;display:grid;place-items:center;
-  border:1px solid #242c2440;border-radius:50%;background:#fffaf2;color:#263026;
+  position:absolute;top:50%;transform:translateY(-50%);right:10px;width:44px;height:44px;display:grid;place-items:center;
+  border:1px solid #242c2440;border-radius:50%;background:#fffaf2e8;color:#263026;
   box-shadow:0 2px 12px #14201430;cursor:pointer;
 }
 .home-gallery-next:hover {background:white}
-.home-gallery-next:active {transform:scale(.95)}
+.home-gallery-next:active {transform:translateY(-50%) scale(.95)}
 .escape-page .home-gallery-next:focus-visible {outline:3px solid #233229;outline-offset:2px}
 .gallery-announcement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .home-menu summary {width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;color:var(--e-text);cursor:pointer}
@@ -74,16 +74,16 @@
 @media(max-width:760px) {
   .home-nav {gap:10px;padding:8px 5%}
   .home-nav-links {display:none}
-  .home-phone {margin-left:auto;font-size:12px}
+  .home-nav .home-phone {display:inline-flex;align-items:center;align-self:center;height:44px;margin:0 0 0 auto;line-height:1;white-space:nowrap;font-size:13px}
   .home-brand img {width:94px;height:auto}
-  .home-menu {display:block}
-  .home-menu summary {list-style:none}
+  .home-menu {display:block;margin:0;padding:0;border:0;align-self:center}
+  .home-nav .home-menu summary {list-style:none;padding:0;margin:0;height:44px;min-height:44px;line-height:1}.home-nav .home-menu summary::after {display:none}
   .home-menu summary::-webkit-details-marker {display:none}
   .home-menu div {position:absolute;right:4%;top:100%;background:#252b24;box-shadow:0 6px 24px #171b1766;padding:6px;border:1px solid #53574d;border-radius:6px}
   .home-menu a {display:block;padding:12px 18px;font-size:15px}
   .escape-page .home-product {padding:14px 5% 24px}
   .escape-page .home-product h1 {font-size:clamp(24px,6.3vw,33px);margin:6px auto 14px;max-width:580px}
-  .home-gallery {max-width:min(100%,48svh,390px)}
+  .home-gallery {max-width:580px}
   .home-product .e-purchase {padding-top:14px}
   .home-stories-heading {display:grid;gap:16px}
   .home-story {grid-template-columns:1fr}
@@ -92,7 +92,6 @@
   .home-coffee img {height:clamp(200px,60vw,330px)}
 }
 @media(max-height:680px) and (max-width:760px) {
-  .home-gallery {max-width:min(100%,36svh)}
   .home-frame .home-quote {inset:auto 4% 4%;padding:10px}
   .home-frame .home-quote blockquote {font-size:16px}
   .home-frame .home-quote cite {margin-top:6px;font-size:11px}

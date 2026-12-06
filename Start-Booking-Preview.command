@@ -36,13 +36,14 @@ VITE_RESERVATION_ENDPOINT=/api/bookings ./node_modules/.bin/vite build
 mkdir -p "$SOURCE_ROOT/booking-service/landing"
 cp -R dist/. "$SOURCE_ROOT/booking-service/landing/"
 
-export STAFF_PASSWORD="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(18).toString("base64url"))')"
+export STAFF_PIN="$(node -e 'process.stdout.write(String(require("node:crypto").randomInt(10000)).padStart(4,"0"))')"
 export DATABASE_PATH="$PREVIEW_ROOT/data/bookings.sqlite"
 export HOST=127.0.0.1 PORT=4174 NODE_ENV=development
 export ALLOWED_ORIGINS=http://localhost:4174
 cd "$SOURCE_ROOT/booking-service"
 # Refuse to open another app that is already using our preview port.
 node -e 'const s=require("node:net").createServer();s.on("error",()=>{console.error("Port 4174 is already in use. Close the previous booking preview first.");process.exit(1)});s.listen(4174,"127.0.0.1",()=>s.close())'
+npm ci --omit=dev --no-audit --no-fund
 node server.mjs &
 BOOKING_PID=$!
 READY=false
@@ -55,7 +56,7 @@ done
 printf '\nReady — use fictional customer details for this test.\n\n'
 printf 'Breakfast page: http://localhost:4174/escape-the-usual-breakfast/\n'
 printf 'Staff page:     http://localhost:4174/bookings\n'
-printf 'Staff password: %s\n\n' "$STAFF_PASSWORD"
+printf 'Staff PIN: %s\n\n' "$STAFF_PIN"
 printf 'Choose tomorrow if today’s breakfast service has ended.\n'
 printf 'Submit the form, then select the same date on the staff page.\n'
 printf 'Keep this Terminal window open. Press Control+C to stop.\n'

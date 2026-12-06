@@ -23,6 +23,7 @@ const privacy = '/privacy/';
 function App() {
   const [open,setOpen] = useState(false), [step,setStep] = useState(1), [done,setDone] = useState(onReceiptPage);
   const [data,setData] = useState(emptyBooking), [error,setError] = useState(''), [sending,setSending] = useState(false);
+  const receiptConfirmed=history.state?.bookingStatus==='confirmed';
   const dialog = useRef(null), attempt = useRef(null), busy = useRef(false), firstContact = useRef(null);
   const minDate = localDate(new Date()), maxDate = localDate(new Date(Date.now()+366*86400000));
   useEffect(() => {
@@ -33,9 +34,9 @@ function App() {
     return () => window.removeEventListener('popstate',sync);
   }, []);
   useEffect(() => {
-    document.title = done ? 'Booking request received | KINGS Café' : landingTitle;
-    document.querySelector('meta[name="description"]').content = done ? 'Your breakfast table request has reached KINGS Café. The team will contact you to confirm availability.' : landingDescription;
-  }, [done]);
+    document.title = done ? (receiptConfirmed?'Breakfast booking confirmed | KINGS Café':'Booking received | KINGS Café') : landingTitle;
+    document.querySelector('meta[name="description"]').content = done ? (receiptConfirmed?'Your breakfast table at KINGS Café is confirmed.':'Your booking request has been received.') : landingDescription;
+  }, [done,receiptConfirmed]);
   useEffect(() => {
     if(open) { dialog.current.showModal(); document.body.style.overflow='hidden'; }
     else { dialog.current.close(); document.body.style.overflow=''; }
@@ -62,23 +63,23 @@ function App() {
     if(attempt.current?.fingerprint!==fingerprint) attempt.current = {fingerprint,key:crypto.randomUUID()};
     busy.current=true; setSending(true); setError('');
     try {
-      await sendBooking(bookingEndpoint,payload,attempt.current.key);
+      const receipt=await sendBooking(bookingEndpoint,payload,attempt.current.key);
       attempt.current=null;
       const url=new URL(location.href); url.searchParams.set('booking','thank-you'); url.hash='';
-      history.pushState({kingsReceived:true},'',url);
+      history.pushState({kingsReceived:true,bookingStatus:receipt.status},'',url);
       setOpen(false); setDone(true); setData(emptyBooking); window.scrollTo(0,0);
     } catch(err) { setError(err.message || 'Please try again or call 0436 340 324.'); }
     finally { busy.current=false; setSending(false); }
   }
   return <div className="escape-shell"><main>{done ? <>
-    <section className="thank-you section"><div className="check-circle"><Check/></div><h1>Your booking request has been received</h1>
-      <p>Our team will contact you to confirm availability.</p><div className="directions"><MapPin/><h2>Find KINGS in Labrador</h2><p>10A Frank Street, Labrador QLD 4215</p><a className="cta" href={navigationLink()}>Get directions <ArrowUpRight size={18}/></a></div>
+    <section className="thank-you section"><div className="check-circle"><Check/></div><h1>{receiptConfirmed?'Your breakfast table is confirmed':'Your booking request has been received'}</h1>
+      <p>We look forward to seeing you in Labrador. To change your booking, call 0436 340 324.</p><div className="directions"><MapPin/><h2>Find KINGS in Labrador</h2><p>10A Frank Street, Labrador QLD 4215</p><a className="cta" href={navigationLink()}>Get directions <ArrowUpRight size={18}/></a></div>
     </section><div className="escape-page"><EscapeFAQ showOffer={showOffer} book={book}/><EscapeFooter/></div></> : <Escape showOffer={showOffer} book={book} bookingOpen={open}/>}</main>
     <dialog ref={dialog} aria-labelledby="booking-title" onCancel={e=>{if(busy.current)e.preventDefault();else setOpen(false);}} onClick={e=>{if(e.target===dialog.current && !busy.current)setOpen(false);}}>
       <button className="close" aria-label="Close booking" disabled={sending} onClick={()=>setOpen(false)}><X/></button>
       {open && <><div className="modal-image"><img src="/images/lebanese-sm.webp" alt="Lebanese breakfast at KINGS"/><span>Your Next Kings Morning <em>Starts Here</em></span></div>
       <div className="modal-body"><span className="eyebrow">Your breakfast table · Step {step} of 2</span><h2 id="booking-title">{step===1?'Choose your breakfast date':'Your contact details'}</h2>
-      <p>{step===1?'Choose your preferred date, time and number of guests. All times are Queensland local time.':'Our team will contact you to confirm your table.'}</p>
+      <p>{step===1?'Choose your preferred date, time and number of guests. All times are Queensland local time.':'Enter your details to confirm your breakfast table.'}</p>
       <div className="progress" aria-hidden="true"><i/><i className={step===2?'active':''}/></div>
       <form onSubmit={submit}><fieldset disabled={sending}>
       {step===1 ? <><div className="field-row"><label>Preferred date<input name="date" type="date" required min={minDate} max={maxDate} value={data.date} onChange={change}/></label>
@@ -92,7 +93,7 @@ function App() {
       <label>Email address<input type="email" name="email" autoComplete="email" required maxLength={254} pattern={String.raw`[^\s@]+@[^\s@]+\.[^\s@]+`} value={data.email} onChange={change}/></label>
       <p className="fine">We use these details to manage your request. <a href={privacy} target="_blank" rel="noreferrer">Privacy policy</a> · <a href="/terms/" target="_blank" rel="noreferrer">Booking terms</a></p></>}
       {error && <p role="alert" className="error">{error} <a href="tel:+61436340324">Call the café</a></p>}
-      <button className="cta full">{sending?'Sending your request…':step===1?'Continue to your details':'Send my booking request'} <ArrowRight size={18}/></button>
+      <button className="cta full">{sending?'Booking your table…':step===1?'Continue to your details':'Confirm my breakfast table'} <ArrowRight size={18}/></button>
       {step===2 && <button className="back" type="button" onClick={()=>{setStep(1);setError('');}}>Back</button>}</fieldset></form></div></>}
     </dialog></div>;
 }

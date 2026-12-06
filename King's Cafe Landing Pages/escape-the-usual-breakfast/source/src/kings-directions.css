@@ -43,3 +43,5 @@
 .drive-choices {display:grid;gap:5px;margin-top:10px}
 .drive-choices button {background:white;color:#25342c;border:1px solid #aab1a5;text-align:left;min-height:42px;padding:8px}
 @media(prefers-reduced-motion:reduce){.drive-marker {display:none}}
+
+.k-route-panel .address-options{margin:0 0 8px;max-height:230px;overflow:auto}.address-options button{text-align:left;min-height:44px;width:100%;}

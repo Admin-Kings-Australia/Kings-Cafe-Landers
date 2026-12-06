@@ -1,12 +1,24 @@
-const locator='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Location/QldCompositeLocator/GeocodeServer/findAddressCandidates';
+const locator='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Location/QldCompositeLocator/GeocodeServer/';
 export const networkURL='/routes/gold-coast-drives.gz';
 let networkPromise;
 
-export async function findAddresses(query,signal) {
-  const params=new URLSearchParams({SingleLine:query, f:'json', outSR:'4326', outFields:'Addr_type', maxLocations:'6'});
-  const response=await fetch(locator,{method:'POST',body:params,signal,credentials:'omit',referrerPolicy:'no-referrer'});
-  if(!response.ok) throw new Error('Address search is unavailable. Try a nearby starting point.');
+async function lookup(operation, parameters, signal) {
+  const response=await fetch(locator+operation,{method:'POST',body:new URLSearchParams({
+    f:'json',location:'153.4076,-27.954',...parameters
+  }),signal,credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!response.ok) throw new Error('Address search is unavailable. Try again or open Google Maps.');
   const data=await response.json();
+  if(data.error) throw new Error('Address search is unavailable. Try again or open Google Maps.');
+  return data;
+}
+
+export async function suggestAddresses(query,signal) {
+  const data=await lookup('suggest',{text:query,maxSuggestions:'6'},signal);
+  return (data.suggestions||[]).filter(item=>!item.isCollection);
+}
+
+export async function findAddresses(query,signal,magicKey) {
+  const data=await lookup('findAddressCandidates',{SingleLine:query,outSR:'4326',outFields:'Addr_type',maxLocations:'6',...(magicKey?{magicKey}:{})},signal);
   if(!Array.isArray(data.candidates)) throw new Error('Address search is unavailable. Try a nearby starting point.');
   const numbered=/^\d/.test(query);
   const matches=data.candidates.filter(({score,attributes})=>score>=85 &&

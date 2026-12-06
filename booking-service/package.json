@@ -1,1 +1,1 @@
-{"name":"kings-cafe-bookings","private":true,"type":"module","engines":{"node":">=22.13"},"scripts":{"start":"node server.mjs","test":"node --test tests/*.test.mjs"}}
+{"name":"kings-cafe-bookings","private":true,"type":"module","engines":{"node":">=22.13"},"scripts":{"start":"node server.mjs","test":"node --test tests/*.test.mjs"},"dependencies":{"nodemailer":"^10.6.4"}}

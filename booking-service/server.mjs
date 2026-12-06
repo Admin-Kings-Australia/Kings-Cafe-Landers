@@ -1,14 +1,16 @@
 import http from 'node:http';
+import {staffPin} from './pin.mjs';
+import {startMailer} from './mail-worker.mjs';
 import {readFileSync,mkdirSync,existsSync,statSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {openStore,today} from './store.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
-export function makeHandler({store,password,origins=[],secure=true,trustProxy=false}) {
-  if(!password || password.length<16) throw Error('Set STAFF_PASSWORD to a unique password of at least 16 characters.');
-  const salt=randomBytes(16), passwordHash=scryptSync(password,salt,32), rates=new Map();
-  const hash=value=>createHash('sha256').update(value).digest('hex');
+export function makeHandler({store,pin,origins=[],secure=true,trustProxy=false}) {
+  if(typeof pin!=='string'||!/^\d{4}$/.test(pin)) throw Error('Configure a four-digit staff PIN.');
+  const salt=randomBytes(16), passwordHash=scryptSync(pin,salt,32), rates=new Map();
+  const hash=value=>createHash('sha256').update(pin+'|'+value).digest('hex');
   const allowed=new Set(origins);
   function limited(req,kind,limit) {
     const ip=trustProxy?String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',')[0].trim():req.socket.remoteAddress;
@@ -46,9 +48,16 @@ export function makeHandler({store,password,origins=[],secure=true,trustProxy=fa
         return send(204,{});
       }
       if(req.method==='POST'&&url.pathname==='/api/session') {
-        if(limited(req,'login',10)) return send(429,{error:'Too many attempts. Try again in 15 minutes.'});
         const body=await readBody();
-        if(typeof body.password!=='string'||body.password.length>256||!timingSafeEqual(scryptSync(body.password,salt,32),passwordHash)) return send(401,{error:'Incorrect staff password.'});
+        const now=Date.now();
+        const gate=store.db.prepare('SELECT attempts,until FROM pin_attempts WHERE id=1').get();
+        if(gate && gate.until>now && gate.attempts>=5) return send(429,{error:'Too many incorrect PINs. Try again in 15 minutes.'});
+        if(typeof body?.pin!=='string'||!/^\d{4}$/.test(body.pin)||!timingSafeEqual(scryptSync(body.pin,salt,32),passwordHash)) {
+          store.db.prepare(`INSERT INTO pin_attempts(id,attempts,until) VALUES(1,1,?)
+            ON CONFLICT(id) DO UPDATE SET attempts=CASE WHEN until<=? THEN 1 ELSE attempts+1 END,until=excluded.until`).run(Date.now()+900000,Date.now());
+          return send(401,{error:'Incorrect staff PIN.'});
+        }
+        store.db.exec('DELETE FROM pin_attempts');
         const token=randomBytes(32).toString('hex');
         store.db.prepare('DELETE FROM sessions WHERE expires<?').run(Date.now());
         store.db.prepare('INSERT INTO sessions VALUES(?,?)').run(hash(token),Date.now()+12*3600000);
@@ -67,7 +76,7 @@ export function makeHandler({store,password,origins=[],secure=true,trustProxy=fa
         if(!authenticated) return send(401,{error:'Please sign in.'});
         if(req.method==='GET'&&url.pathname==='/api/bookings') {
           const day=url.searchParams.get('date')||today();
-          return send(200,{today:today(),bookings:store.list(day),traffic:store.traffic(day)});
+          return send(200,{today:today(),bookings:store.list(day),traffic:store.traffic(day),recent:store.recent(),calendar:store.calendar(day)});
         }
         if(req.method==='GET'&&/^\/api\/customers\/[\w-]+$/.test(url.pathname)) return send(200,{bookings:store.history(url.pathname.split('/').pop())});
         if(req.method==='PATCH'&&/^\/api\/bookings\/[\w-]+$/.test(url.pathname)) {
@@ -115,5 +124,7 @@ export function makeHandler({store,password,origins=[],secure=true,trustProxy=fa
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const path=resolve(process.env.DATABASE_PATH||'./data/bookings.sqlite');mkdirSync(dirname(path),{recursive:true});
   const origins=['https://kingscafe.com.au',...(process.env.ALLOWED_ORIGINS||'http://localhost:4174').split(','),process.env.RENDER_EXTERNAL_URL||''].map(x=>x.trim()).filter(Boolean);
-  http.createServer(makeHandler({store:openStore(path),password:process.env.STAFF_PASSWORD,origins,secure:process.env.NODE_ENV==='production',trustProxy:process.env.TRUST_PROXY==='true'})).listen(Number(process.env.PORT||4174),process.env.HOST||'127.0.0.1',()=>console.log('KINGS bookings server ready on port '+(process.env.PORT||4174)));
+  const store=openStore(path);
+  startMailer(store);
+  http.createServer(makeHandler({store,pin:staffPin(dirname(path)),origins,secure:process.env.NODE_ENV==='production',trustProxy:process.env.TRUST_PROXY==='true'})).listen(Number(process.env.PORT||4174),process.env.HOST||'127.0.0.1',()=>console.log('KINGS bookings server ready on port '+(process.env.PORT||4174)));
 }
