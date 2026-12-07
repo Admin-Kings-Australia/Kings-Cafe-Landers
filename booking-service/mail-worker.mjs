@@ -15,8 +15,8 @@ export function startMailer({db}) {
         const now=Date.now();
         db.prepare("UPDATE booking_mail SET state='skipped' WHERE state='waiting' AND expires<=?").run(now);
         const job=db.prepare(`SELECT m.*,b.name,b.date,b.time,b.guests,c.email FROM booking_mail m JOIN bookings b ON b.id=m.booking_id JOIN customers c ON b.customer_id=c.id
-          WHERE m.state='waiting' AND m.next_try<=? AND b.status='confirmed' AND (m.kind='confirmed' OR EXISTS
-            (SELECT 1 FROM booking_mail receipt WHERE receipt.booking_id=m.booking_id AND receipt.kind='confirmed' AND receipt.state='sent'))
+          WHERE m.state='waiting' AND m.next_try<=? AND b.status='confirmed' AND (m.kind='confirmed' OR NOT EXISTS
+            (SELECT 1 FROM booking_mail receipt WHERE receipt.booking_id=m.booking_id AND receipt.kind='confirmed' AND receipt.state!='sent'))
           ORDER BY m.due LIMIT 1`).get(now);
         if(!job) break;
         const claim=db.prepare("UPDATE booking_mail SET next_try=?,attempts=attempts+1 WHERE booking_id=? AND kind=? AND state='waiting' AND next_try=?").run(now+120000,job.booking_id,job.kind,job.next_try);

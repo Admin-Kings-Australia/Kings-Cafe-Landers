@@ -34,13 +34,20 @@ const messages = {
 };
 
 export function renderBookingEmail(kind, booking) {
-  const reminder = ['threeDays','oneDay','evening'].includes(kind);
+  const reminder = ['threeDays','oneDay','evening','threeHours'].includes(kind);
   const m = reminder ? {...messages.reminder} : messages[kind];
   if(kind==='threeDays') {
     m.title='Breakfast at KINGS in Three Days';
     m.subject='Your KINGS Café breakfast is in three days';
     m.preheader='Your breakfast reservation and directions to Labrador.';
     m.detailHeading='Your reservation';
+  }
+  if(kind==='threeHours') {
+    m.title='See You This Morning';
+    m.subject='Your breakfast at KINGS Café is this morning';
+    m.preheader='Your table time and directions to KINGS Café in Labrador.';
+    m.intro='We’re looking forward to seeing you this morning. Your table time and directions are below.';
+    m.detailHeading='Today’s breakfast';
   }
   if(kind==='evening') {
     m.title='See You in the Morning';

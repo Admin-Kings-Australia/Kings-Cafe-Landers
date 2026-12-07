@@ -1,4 +1,4 @@
-import {queueBookingEmails} from './mail-schedule.mjs';
+import {backfillThreeHourReminders,queueBookingEmails} from './mail-schedule.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, createHash } from 'node:crypto';
 export const today = (now = new Date()) => new Intl.DateTimeFormat('en-CA', {timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
@@ -50,6 +50,7 @@ export function openStore(path) {
     CREATE INDEX IF NOT EXISTS mail_ready ON booking_mail(state,next_try);
     CREATE INDEX IF NOT EXISTS booking_created ON bookings(created_at DESC);
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,expires INTEGER NOT NULL);`);
+  backfillThreeHourReminders(db,new Date());
   return {
     db,
     countTraffic(event) {
