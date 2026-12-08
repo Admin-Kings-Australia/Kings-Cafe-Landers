@@ -1,9 +1,9 @@
-import {ADDRESS, navigationLink} from "../King's Cafe Landing Pages/escape-the-usual-breakfast/source/src/kings-map.js";
+import {venues,requireVenue} from './venues.mjs';
 
 const host = 'https://kingscafe.com.au';
 const telephone = '0436 340 324';
 const phoneLink = 'tel:+61436340324';
-const directions = navigationLink();
+const directions = venues.cafe.directions;
 const esc = value => String(value).replace(/[&<>"']/g, chr => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[chr]));
 
 const messages = {
@@ -33,7 +33,7 @@ const messages = {
   }
 };
 
-export function renderBookingEmail(kind, booking) {
+function cafeMessage(kind) {
   const reminder = ['threeDays','oneDay','evening','threeHours'].includes(kind);
   const m = reminder ? {...messages.reminder} : messages[kind];
   if(kind==='threeDays') {
@@ -54,6 +54,39 @@ export function renderBookingEmail(kind, booking) {
     m.subject='Your table for tomorrow morning at KINGS Café';
   }
   if (!m || (!reminder && !Object.hasOwn(messages,kind))) throw Error('Unknown booking email type.');
+  return m;
+}
+
+function steakhouseMessage(kind, service) {
+  if (!['lunch','dinner'].includes(service)) throw Error('Unknown steakhouse service.');
+  const name=venues.steakhouse.name;
+  const letter=service[0].toUpperCase()+service.slice(1);
+  const subjects={
+    received: 'We’ve received your '+service+' booking request',
+    confirmed: 'Your '+service+' table is confirmed',
+    threeDays: 'Your '+service+' booking is in three days',
+    oneDay: 'See you for '+service+' tomorrow',
+    evening: 'Your table for '+service+' tomorrow',
+    threeHours: 'See you for '+service+' in three hours'
+  };
+  if (!Object.hasOwn(subjects,kind)) throw Error('Unknown booking email type.');
+  const pending=kind==='received';
+  return {
+    subject:subjects[kind]+' · '+name, title:subjects[kind],
+    preheader:letter+' at '+name+' in Labrador.',
+    intro:pending ? 'Our Labrador team will check your requested sitting and get back to you.'
+      : 'Your '+service+' table is reserved at '+name+'. We look forward to seeing you on Frank Street.',
+    detailHeading:pending?'Requested sitting':'Your reservation',
+    action:pending?'Call the Restaurant':'Get Directions', href:pending?phoneLink:venues.steakhouse.directions,
+    help:'To change your table, call 0436 340 324.'
+  };
+}
+
+export function renderBookingEmail(kind, booking) {
+  const venueId=requireVenue(booking.venue ?? 'cafe');
+  const venue=venues[venueId];
+  const isCafe=venueId==='cafe';
+  const m=isCafe ? cafeMessage(kind) : steakhouseMessage(kind,booking.service);
   const date = new Date(booking.date + 'T' + booking.time + ':00+10:00');
   if (!Number.isFinite(date.getTime()) || !Number.isSafeInteger(booking.guests) || booking.guests < 1) {
     throw Error('Valid reservation details are required.');
@@ -64,11 +97,11 @@ export function renderBookingEmail(kind, booking) {
   const party = booking.guests + (booking.guests === 1 ? ' guest' : ' guests');
   const first = String(booking.name || '').trim().split(/\s+/)[0];
   const greeting = first ? 'Hi ' + first + ',' : 'Hello,';
-  const rows = [['Date',day],['Time',time + ' (Queensland)'],['Party',party],['Where',ADDRESS]];
+  const rows = [['Date',day],['Time',time + ' (Queensland)'],['Party',party],['Where',venue.address]];
   const details = rows.map(([label,value]) =>
     '<tr><th scope="row" style="width:24%;font:normal 14px/21px Arial,sans-serif;text-align:left;padding:9px 8px 9px 0;border-bottom:1px solid #d9d2c4;color:#514d45;vertical-align:top">' + label + '</th>' +
     '<td style="font:bold 15px/21px Arial,sans-serif;padding:9px 0;border-bottom:1px solid #d9d2c4;color:#302d28">' + esc(value) + '</td></tr>').join('\n');
-  const photo = kind === 'confirmed' ? '<tr><td><img src="' + host + '/breakfast-preview.jpg" width="568" alt="Breakfast dishes on the table at KINGS Café" style="display:block;width:100%;height:auto;border:0"></td></tr>' : '';
+  const photo = isCafe && kind === 'confirmed' ? '<tr><td><img src="' + host + '/breakfast-preview.jpg" width="568" alt="Breakfast dishes on the table at KINGS Café" style="display:block;width:100%;height:auto;border:0"></td></tr>' : '';
   const help = esc(m.help).replace(telephone, '<a style="color:#663d25" href="'+phoneLink+'">'+telephone+'</a>');
   const html = `<!doctype html>
 <html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(m.subject)}</title>
@@ -79,7 +112,7 @@ export function renderBookingEmail(kind, booking) {
 <!--[if mso]><table role="presentation" width="568" align="center"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:568px;background:#fffdf7;border:1px solid #dcd3c1">
 <tr><td class="pad" style="padding:19px 32px;border-top:5px solid #c25829;border-bottom:1px solid #ded7c9">
-<div align="center"><img src="${host}/images/logo.png" width="112" alt="KINGS Café" style="display:block;border:0;margin:auto"></div></td></tr>
+<div align="center">${isCafe ? '<img src="'+host+'/images/logo.png" width="112" alt="KINGS Café" style="display:block;border:0;margin:auto">' : '<strong>'+esc(venue.name)+'</strong>'}</div></td></tr>
 <tr><td class="pad" align="center" style="text-align:center;padding:30px 32px 24px">
 <h1 class="headline" style="font:normal 48px/50px Georgia,serif;letter-spacing:-1.5px;margin:0 0 20px;color:#302d28">${esc(m.title)}</h1>
 <p style="margin:0 0 5px;font:16px/24px Arial,sans-serif">${esc(greeting)}</p><p style="margin:0;font:16px/24px Arial,sans-serif">${esc(m.intro)}</p></td></tr>
@@ -88,8 +121,8 @@ export function renderBookingEmail(kind, booking) {
 <table align="center" role="presentation" cellspacing="0" cellpadding="0" style="margin:0 auto"><tr><td bgcolor="#813e22" style="border-radius:5px;mso-padding-alt:14px 24px"><a href="${esc(m.href)}" style="display:inline-block;padding:14px 24px;font:bold 15px/20px Arial,sans-serif;color:#ffffff;text-decoration:none">${esc(m.action)}</a></td></tr></table>
 <p style="margin:16px 0 0;color:#514d45;font:14px/21px Arial,sans-serif">${help}</p></td></tr>
 ${photo}
-<tr><td align="center" class="pad" style="padding:17px 32px;background:#383d30;color:#fffaf0;font:14px/21px Georgia,serif">KINGS Café &nbsp;·&nbsp; Labrador, Gold Coast<br><a href="${host}/" style="color:#fffaf0">kingscafe.com.au</a></td></tr>
+<tr><td align="center" class="pad" style="padding:17px 32px;background:#383d30;color:#fffaf0;font:14px/21px Georgia,serif">${esc(venue.name)} &nbsp;·&nbsp; Labrador, Gold Coast<br>${isCafe ? '<a href="'+host+'/" style="color:#fffaf0">kingscafe.com.au</a>' : '<a href="'+phoneLink+'" style="color:#fffaf0">'+telephone+'</a>'}</td></tr>
 </table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
-  const text = [greeting, m.intro, m.detailHeading, ...rows.map(([label,value]) => label + ' — ' + value), m.action + ' — ' + (kind === 'received' ? telephone : directions), m.help, 'KINGS Café · Labrador, Gold Coast', host].join('\n\n');
+  const text = [greeting, m.intro, m.detailHeading, ...rows.map(([label,value]) => label + ' — ' + value), m.action + ' — ' + (kind === 'received' ? telephone : venue.directions), m.help, venue.name+' · Labrador, Gold Coast', isCafe?host:telephone].join('\n\n');
   return {subject:m.subject, preheader:m.preheader, html, text};
 }

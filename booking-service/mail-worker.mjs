@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import {venues} from './venues.mjs';
 import {renderBookingEmail} from './booking-email.mjs';
 const sender='info@kingsaustralia.com';
 
@@ -6,15 +7,20 @@ export function startMailer({db}) {
   if(!process.env.GOOGLE_MAIL_APP_PASSWORD) return;
   const smtp=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,
     auth:{user:sender,pass:process.env.GOOGLE_MAIL_APP_PASSWORD.replace(/\s/g,'')},connectionTimeout:15000,socketTimeout:25000});
+  const tick=mailBatch(db,smtp);
+  void tick();setInterval(tick,15000).unref();
+}
+
+export function mailBatch(db,smtp,clock=Date.now) {
   let running=false;
-  const tick=async()=>{
+  return async()=>{
     if(running) return;
     running=true;
     try {
       for(let n=0;n<20;n++) {
-        const now=Date.now();
+        const now=clock();
         db.prepare("UPDATE booking_mail SET state='skipped' WHERE state='waiting' AND expires<=?").run(now);
-        const job=db.prepare(`SELECT m.*,b.name,b.date,b.time,b.guests,c.email FROM booking_mail m JOIN bookings b ON b.id=m.booking_id JOIN customers c ON b.customer_id=c.id
+        const job=db.prepare(`SELECT m.*,b.venue,b.service,b.name,b.date,b.time,b.guests,c.email FROM booking_mail m JOIN bookings b ON b.id=m.booking_id JOIN customers c ON b.customer_id=c.id
           WHERE m.state='waiting' AND m.next_try<=? AND b.status='confirmed' AND (m.kind='confirmed' OR NOT EXISTS
             (SELECT 1 FROM booking_mail receipt WHERE receipt.booking_id=m.booking_id AND receipt.kind='confirmed' AND receipt.state!='sent'))
           ORDER BY m.due LIMIT 1`).get(now);
@@ -23,7 +29,7 @@ export function startMailer({db}) {
         if(!claim.changes) continue;
         try {
           const {html,text,subject}=renderBookingEmail(job.kind,job);
-          await smtp.sendMail({from:{name:'KINGS Café',address:sender},replyTo:sender,to:{address:job.email,name:job.name},subject,text,html,
+          await smtp.sendMail({from:{name:venues[job.venue].name,address:sender},replyTo:sender,to:{address:job.email,name:job.name},subject,text,html,
             messageId:'<'+job.booking_id+'.'+job.kind+'@kingsaustralia.com>'});
           db.prepare("UPDATE booking_mail SET state='sent' WHERE booking_id=? AND kind=?").run(job.booking_id,job.kind);
         } catch(error) {
@@ -34,5 +40,4 @@ export function startMailer({db}) {
       }
     } catch {console.error('Booking mail queue unavailable');} finally {running=false;}
   };
-  void tick();setInterval(tick,15000).unref();
 }

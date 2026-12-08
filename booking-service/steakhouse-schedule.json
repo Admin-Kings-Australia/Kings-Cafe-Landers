@@ -1,0 +1,10 @@
+{
+  "weekdays": [0, 1, 2, 3, 4, 5, 6],
+  "closedDates": [],
+  "dinnerStart": 960,
+  "lastSitting": 1230,
+  "interval": 30,
+  "covers": 32,
+  "maxGuests": 8,
+  "horizon": 90
+}

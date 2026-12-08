@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,randomUUID} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Readable} from 'node:stream';
+import {openStore,today} from '../store.mjs';
+import {addDays} from '../venues.mjs';
+import {makeHandler} from '../server.mjs';
+import {mailBatch} from '../mail-worker.mjs';
+import {renderBookingEmail} from '../booking-email.mjs';
+
+const schedule={weekdays:[0,1,2,3,4,5,6],closedDates:[],dinnerStart:960,lastSitting:1230,interval:30,maxGuests:8,covers:32,horizon:90};
+const contact={name:'Preview Guest',email:'guest@example.invalid',phone:'0491570006',guests:2,
+  attribution:{utm_campaign:'same-campaign',utm_source:'website'}};
+const now=new Date('2027-01-02T14:01:00Z'); // 3 January, 00:01 Brisbane
+const cafe={...contact,date:'2027-01-12',time:'08:00'};
+const steak={...contact,date:'2027-01-13',time:'18:00'};
+function fixture(t,settings=schedule) {
+  const s=openStore(':memory:',{steakhouse:settings}); t.after(()=>s.db.close());return s;
+}
+
+test('one guest has two venues and independent service-date and received-date totals',t=>{
+  const s=fixture(t);
+  const key=randomUUID(), steakKey=randomUUID();
+  const a=s.create(cafe,key,now), b=s.create(steak,steakKey,now,'steakhouse');
+  assert.equal(s.create(steak,steakKey,new Date('2028-01-01'),'steakhouse').id,b.id);
+  assert.throws(()=>s.create(steak,steakKey,now,'cafe'),/already used/);
+  assert.throws(()=>s.create(cafe,key,now,'steakhouse'),/already used/);
+  assert.throws(()=>s.create({...steak,venue:'cafe'},randomUUID(),now,'steakhouse'),/does not match/);
+  for(const [venue,day,id] of [['cafe',cafe.date,a.id],['steakhouse',steak.date,b.id]]) {
+    const rows=s.list(day,venue); assert.deepEqual(rows.map(r=>r.id),[id]);
+    assert.deepEqual(s.calendar(day,venue).map(r=>[r.date,r.total]),[[day,1]]);
+    assert.deepEqual(s.recent(venue).map(r=>r.id),[id]);
+    const report=s.received('2027-01-03','2027-01-03',1,venue);
+    assert.equal(report.total,1);assert.equal(report.rows[0].day_total,1);assert.equal(report.rows[0].id,id);
+    assert.equal(s.received('2027-01-02','2027-01-02',1,venue).total,0);
+    assert.equal(s.list('2027-01-03',venue).length,0);
+  }
+  assert.equal(s.list(steak.date,'cafe').length,0);
+  const customer=s.list(cafe.date)[0].customer_id;
+  assert.equal(s.list(steak.date,'steakhouse')[0].customer_id,customer);
+  assert.deepEqual(s.history(customer).map(r=>r.venue),['steakhouse','cafe']);
+  const tags=s.db.prepare('SELECT DISTINCT attribution FROM bookings').all();
+  assert.equal(tags.length,1);assert.deepEqual(JSON.parse(tags[0].attribution),contact.attribution);
+});
+
+test('sittings enforce venue, party size, closed dates, weekdays and covers, including reactivation',t=>{
+  const s=fixture(t,{...schedule,covers:2,maxGuests:2,weekdays:[3],closedDates:['2027-01-20']});
+  assert.throws(()=>s.create(steak,randomUUID(),now),/breakfast/);
+  for(const extra of [{time:'08:00'},{time:'21:00'},{date:'2027-01-14'},{date:'2027-01-20'},{guests:3}])
+    assert.throws(()=>s.create({...steak,...extra},randomUUID(),now,'steakhouse'));
+  const a=s.create(steak,randomUUID(),now,'steakhouse');
+  const available=()=>s.availability(steak.date,2,now).slots.find(s=>s.time===steak.time).available;
+  assert.equal(available(),false);
+  assert.throws(()=>s.create(steak,randomUUID(),now,'steakhouse'),/unavailable/);
+  const change={status:'cancelled',staff_notes:'Test',version:1};
+  assert.equal(s.update(a.id,change,'cafe'),false);
+  assert.equal(s.update(a.id,change,'steakhouse'),true);assert.equal(available(),true);
+  s.create(steak,randomUUID(),now,'steakhouse');
+  // The restored booking would exceed the sitting's capacity (or be in the past).
+  assert.throws(()=>s.update(a.id,{...change,status:'confirmed',version:2},'steakhouse'));
+  assert.equal(s.history(s.list(steak.date,'steakhouse')[0].customer_id).filter(i=>i.status==='confirmed').length,1);
+  const disabled=fixture(t,null);
+  assert.throws(()=>disabled.create(steak,randomUUID(),now,'steakhouse'),/closed/);
+  assert.equal(disabled.create(cafe,randomUUID(),now).status,'confirmed');
+});
+
+test('worker sends venue-specific confirmations and eligible reminders; cancellation isolates the table',async t=>{
+  const s=fixture(t);
+  const a=s.create(cafe,randomUUID(),now), b=s.create(steak,randomUUID(),now,'steakhouse');
+  const lunch=s.create({...steak,time:'13:30'},randomUUID(),now,'steakhouse');
+  const messages=[];
+  const deliver=clock=>mailBatch(s.db,{async sendMail(m){messages.push(m);}},()=>+clock)();
+  await deliver(now);
+  assert.equal(messages.length,3);
+  for(const [id,meal,brand] of [[a.id,'breakfast','KINGS Café'],[lunch.id,'lunch','KINGS Steaks & Seafood'],[b.id,'dinner','KINGS Steaks & Seafood']]){
+    const mail=messages.find(m=>m.messageId.includes(id));
+    assert.equal(mail.from.address,'info@kingsaustralia.com');assert.equal(mail.from.name,brand);
+    assert.ok(mail.subject.includes(meal));assert.ok(mail.text.includes(brand));
+    assert.ok(decodeURIComponent(mail.text.replaceAll('+',' ')).includes(brand));
+    if(meal!=='breakfast') assert.doesNotMatch(mail.html,/KINGS Café|breakfast-preview|kingscafe\.com/i);
+    const jobs=s.db.prepare('SELECT kind,due FROM booking_mail WHERE booking_id=? ORDER BY due').all(id);
+    assert.equal(jobs.length,5);
+    const visit=Date.parse((meal==='breakfast'?cafe.date:steak.date)+'T'+(meal==='breakfast'?cafe.time:meal==='lunch'?'13:30':steak.time)+':00+10:00');
+    for(const [kind,hours] of [['threeDays',72],['oneDay',24],['threeHours',3]]) assert.equal(jobs.find(j=>j.kind===kind).due,visit-hours*3600000);
+    assert.equal(jobs.find(j=>j.kind==='evening').due,Date.parse((meal==='breakfast'?'2027-01-11':'2027-01-12')+'T17:00:00+10:00'));
+  }
+  s.update(b.id,{status:'cancelled',staff_notes:'Preview',version:1},'steakhouse');
+  const jobs=s.db.prepare("SELECT * FROM booking_mail WHERE state='waiting' ORDER BY due").all();
+  assert.equal(jobs.length,8);
+  for(const job of jobs) await deliver(job.due);
+  assert.equal(messages.length,11);assert.equal(messages.filter(m=>m.messageId.includes(b.id)).length,1);
+  assert.equal(messages.filter(m=>m.messageId.includes(lunch.id) && m.subject.includes('lunch')).length,5);
+  for(const kind of ['confirmed','threeDays','oneDay','evening','threeHours']){
+    const m=renderBookingEmail(kind,{...steak,venue:'steakhouse',service:'dinner'});
+    assert.match(m.subject,/dinner/i);assert.doesNotMatch(m.text,/café|breakfast/i);
+    assert.match(decodeURIComponent(m.text.replaceAll('+',' ')),/destination=KINGS Steaks & Seafood, 10A Frank Street/);
+  }
+});
+
+test('upgrade an actual legacy layout twice and replay a pre-migration café booking',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'kings-preview-migration-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path=join(dir,'test.sqlite'), db=new DatabaseSync(path);
+  db.exec(`CREATE TABLE customers(id TEXT PRIMARY KEY,email TEXT,phone TEXT,UNIQUE(email,phone));
+    CREATE TABLE bookings(id TEXT PRIMARY KEY,customer_id TEXT,name TEXT,date TEXT,time TEXT,guests INTEGER,notes TEXT,staff_notes TEXT,status TEXT,attribution TEXT,created_at TEXT,version INTEGER,request_key TEXT UNIQUE,payload_hash TEXT)`);
+  const key=randomUUID(), hash=createHash('sha256').update(JSON.stringify(cafe)).digest('hex');
+  db.prepare('INSERT INTO customers VALUES(?,?,?)').run('guest',cafe.email,'+61491570006');
+  db.prepare('INSERT INTO bookings VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run('saved','guest',cafe.name,cafe.date,cafe.time,2,'','','confirmed','{}',now.toISOString(),1,key,hash);
+  db.close();
+  for(let i=0;i<2;i++){
+    const s=openStore(path,{steakhouse:schedule});
+    try {
+      const backup=new DatabaseSync(join(dir,'backups','before-venues.sqlite'),{readOnly:true});
+      try {
+        assert.equal(backup.prepare('SELECT id FROM bookings').get().id,'saved');
+        assert.ok(!backup.prepare('PRAGMA table_info(bookings)').all().some(col=>col.name==='venue'));
+      } finally {backup.close();}
+      assert.equal(s.create(cafe,key,now).id,'saved');assert.equal(s.list(cafe.date)[0].venue,'cafe');
+      assert.equal(s.list(cafe.date,'steakhouse').length,0);
+      assert.equal(s.db.prepare('SELECT service FROM bookings').get().service,'breakfast');
+    } finally{s.db.close();}
+  }
+});
+
+test('guest route accepts steakhouse bookings without a PIN and one staff session reads both books',async t=>{
+  const s=fixture(t), staff='https://staff.example', guest='https://dinner.example';
+  const handle=makeHandler({store:s,pin:'0987',origins:[staff],steakhouseOrigins:[guest]});
+  async function request(path,method='GET',body,origin=guest,extra={}) {
+    const req=Readable.from(body?[JSON.stringify(body)]:[]);
+    Object.assign(req,{url:path,method,headers:{origin,'content-type':'application/json',...extra},socket:{remoteAddress:'127.0.0.1'}});
+    const result={};
+    await handle(req,{writeHead(code,headers){Object.assign(result,{code,headers});},end(value){result.body=value?JSON.parse(value):null;}});
+    return result;
+  }
+  const day=addDays(today(),7), route='/api/venues/steakhouse', key={'idempotency-key':randomUUID()};
+  const slots=await request(route+'/availability?date='+day+'&guests=2');
+  assert.equal(slots.code,200);assert.equal(slots.headers['Access-Control-Allow-Origin'],guest);
+  const data={...steak,date:day};
+  assert.equal((await request(route+'/bookings','POST',data,guest,key)).code,201);
+  assert.equal((await request(route+'/bookings','POST',data,guest,key)).code,200);
+  assert.equal((await request('/api/bookings','POST',data,staff,key)).code,409);
+  assert.equal((await request('/api/bookings','POST',{...cafe,date:day},staff,{'idempotency-key':randomUUID()})).code,201);
+  assert.equal((await request('/api/session','POST',{pin:'0987'})).code,403);
+  assert.equal((await request('/api/bookings','GET',null,staff)).code,401);
+  const login=await request('/api/session','POST',{pin:'0987'},staff);
+  const auth={cookie:login.headers['Set-Cookie'].split(';')[0]};
+  for(const venue of ['cafe','steakhouse']){
+    const daily=(await request('/api/bookings?date='+day+'&venue='+venue,'GET',null,staff,auth)).body;
+    assert.deepEqual(daily.bookings.map(b=>b.venue),[venue]);
+  }
+  assert.equal((await request('/api/bookings?venue=unknown','GET',null,staff,auth)).code,400);
+});

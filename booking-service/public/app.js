@@ -1,11 +1,21 @@
 const $=id=>document.getElementById(id);
 const labels={pending:'Awaiting confirmation',confirmed:'Confirmed',arrived:'Arrived',cancelled:'Cancelled',no_show:'No-show'};
-const brisbaneToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const brisbaneToday=(now=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let bookings=[],followToday=true,loggedIn=false,sequence=0;
 const path=location.pathname.replace(/\/$/,'');
 const view=path==='/bookings/new'?'new':path==='/bookings/calendar'?'calendar':'daily';
 const params=new URLSearchParams(location.search);
+const venueNames={cafe:'Café',steakhouse:'Steakhouse'};
+const brisbaneHour=new Intl.DateTimeFormat('en-GB',{timeZone:'Australia/Brisbane',hour:'2-digit',hourCycle:'h23'});
+function currentShift(now=new Date()) {
+  const service=Number(brisbaneHour.format(now))<13?'cafe':'steakhouse';
+  return {service,key:brisbaneToday(now)+'/'+service};
+}
+let shift=currentShift();
+let selectedVenue=Object.hasOwn(venueNames,params.get('venue')) &&
+  (!params.has('shift') || params.get('shift')===shift.key) ? params.get('venue') : null;
+let venue=selectedVenue || shift.service;
 const dateValue=params.get('date');
 $('date').value=dateValue || brisbaneToday();
 if(!$('date').value) $('date').value=brisbaneToday();
@@ -20,13 +30,45 @@ function offsetDay(day,n){
   date.setUTCDate(date.getUTCDate()+n);
   return date.toISOString().slice(0,10);
 }
-function dailyLink(day){return '/bookings?date='+encodeURIComponent(day);}
+function dailyLink(day){return '/bookings?date='+encodeURIComponent(day)+'&venue='+venue;}
 $(view+'-view').hidden=false;
 $('report-sync').hidden=view==='daily';
-if(view!=='daily') document.title=(view==='new'?'New bookings':'Booking calendar')+' · KINGS Café';
+
 const menu=$('staff-menu');
 menu.querySelector('a[href="'+path+'"]')?.setAttribute('aria-current','page');
-$('open-menu').onclick=()=>menu.showModal();
+function venueHeading() {
+  for(const button of document.querySelectorAll('[data-venue]')) button.setAttribute('aria-pressed',String(button.dataset.venue===venue));
+  $('service-name').textContent=venue==='cafe'?'Café · Breakfast':'Steakhouse · Lunch and dinner';
+  document.title=(view==='new'?'New bookings':view==='calendar'?'Booking calendar':'Daily bookings')+' · '+venueNames[venue];
+  for(const link of menu.querySelectorAll('nav a')) {
+    const url=new URL(link.href);
+    if(selectedVenue) { url.searchParams.set('venue',venue); url.searchParams.set('shift',shift.key); }
+    else { url.searchParams.delete('venue'); url.searchParams.delete('shift'); }
+    if($('date').value) url.searchParams.set('date',$('date').value);
+    link.href=url.href;
+  }
+}
+venueHeading();
+function changeVenue(next, manual) {
+  selectedVenue=manual ? next : null;
+  venue=next;
+  const url=new URL(location.href);
+  if(manual) { url.searchParams.set('venue',venue); url.searchParams.set('shift',shift.key); }
+  else { url.searchParams.delete('venue'); url.searchParams.delete('shift'); }
+  url.searchParams.set('date',$('date').value); url.hash='';
+  history.replaceState(null,'',url);
+  $('details').close(); bookings=[]; receivedPage=1;
+  for(const id of ['traffic','calendar','received-list','range-caption','detail-content']) $(id).replaceChildren();
+  for(const id of ['total','guests','pending','arrived','received-total']) $(id).textContent='—';
+  $('list').textContent='Loading bookings…'; $('pages').hidden=true;
+  venueHeading();
+}
+for(const button of document.querySelectorAll('[data-venue]')) button.onclick=()=>{
+  shift=currentShift();
+  changeVenue(button.dataset.venue,button.dataset.venue!==shift.service);
+  refresh();
+};
+$('open-menu').onclick=()=>{venueHeading();menu.showModal();};
 $('close-menu').onclick=()=>menu.close();
 menu.addEventListener('click',e=>{if(e.target!==menu)return;const r=menu.getBoundingClientRect();if(e.clientX<r.left||e.clientY>r.bottom)menu.close();});
 function message(text){$('message').textContent=text;}
@@ -45,9 +87,14 @@ function render(){
   $('day-label').textContent=new Intl.DateTimeFormat('en-AU',{weekday:'long',day:'numeric',month:'long',timeZone:'Australia/Brisbane'}).format(new Date($('date').value+'T12:00:00+10:00'));
   const search=$('search').value.toLowerCase();
   const shown=bookings.filter(b=>($('filter').value==='all'||b.status===$('filter').value)&&[b.name,b.email,b.phone].some(x=>x.toLowerCase().includes(search)));
-  $('list').innerHTML=shown.length?shown.map(b=>`<article id="booking-${escape(b.id)}" class="booking ${b.status}"><time>${escape(b.time)}</time><div class="guest"><h3>${escape(b.name)}</h3><small>${b.booking_count} booking${b.booking_count===1?'':'s'} on record · ${b.visit_count} attended</small>${b.notes?`<p>${escape(b.notes)}</p>`:''}</div><div class="party"><strong>${b.guests}</strong><small>${b.guests===1?'guest':'guests'}</small></div><span class="badge">${labels[b.status]}</span><div class="actions"><a href="tel:${escape(b.phone)}" aria-label="Call ${escape(b.name)}">Call ↗</a><button data-id="${b.id}">Details</button></div></article>`).join(''):`<div class="empty"><h3>${bookings.length?'No matching bookings.':'A fresh page in the book.'}</h3><p>${bookings.length?'Try another search or status.':'No bookings for this date yet. New requests will appear here automatically.'}</p></div>`;
+  $('list').innerHTML=shown.length?shown.map(b=>`<article id="booking-${escape(b.id)}" class="booking ${b.status}"><time>${escape(b.time)}</time><div class="guest"><h3>${escape(b.name)}</h3><small>${venueNames[b.venue]} · ${b.booking_count} booking${b.booking_count===1?'':'s'} on record · ${b.visit_count} attended</small>${b.notes?`<p>${escape(b.notes)}</p>`:''}</div><div class="party"><strong>${b.guests}</strong><small>${b.guests===1?'guest':'guests'}</small></div><span class="badge">${labels[b.status]}</span><div class="actions"><a href="tel:${escape(b.phone)}" aria-label="Call ${escape(b.name)}">Call ↗</a><button data-id="${b.id}">Details</button></div></article>`).join(''):`<div class="empty"><h3>${bookings.length?'No matching bookings.':'A fresh page in the book.'}</h3><p>${bookings.length?'Try another search or status.':'No bookings for this date yet. New requests will appear here automatically.'}</p></div>`;
 }
 async function refresh(){
+  const nextShift=currentShift();
+  if (nextShift.key!==shift.key && !$('details').open) {
+    shift=nextShift;
+    changeVenue(shift.service,false);
+  }
   const current=++sequence, date=$('date').value;
   if(!date)return;
   try{
@@ -61,10 +108,11 @@ async function refresh(){
       if(range.to) query.set('to',range.to);
       url='/api/bookings/received?'+query;
     }
-    const result=await api(url);
+    const result=await api(url+'&venue='+venue);
     if(current!==sequence)return;
     if(view==='daily'){
-      $('traffic').textContent='Breakfast campaign on '+date+' · '+result.traffic.page_view+' page views · '+result.traffic.booking_open+' booking form opens';
+      $('traffic').hidden=venue!=='cafe';
+      $('traffic').textContent=result.traffic?'Breakfast campaign on '+date+' · '+result.traffic.page_view+' page views · '+result.traffic.booking_open+' booking form opens':'';
       bookings=result.bookings;render();
       if(!loggedIn && location.hash.startsWith('#booking-')) requestAnimationFrame(()=>$(location.hash.slice(1))?.scrollIntoView({block:'center'}));
     } else if(view==='calendar') renderCalendar(result.calendar);
@@ -83,10 +131,15 @@ $('search').oninput=render;$('filter').onchange=render;
 $('close-details').onclick=()=>$('details').close();
 $('list').onclick=async e=>{
   const id=e.target.closest('button[data-id]')?.dataset.id, b=bookings.find(x=>x.id===id);if(!b)return;
-  $('detail-content').innerHTML=`<h2 id="detail-title">${escape(b.name)}</h2><p>${escape(b.date)} · ${escape(b.time)} · ${b.guests} guests</p><div class="contact-links"><a href="tel:${escape(b.phone)}">Call ${escape(b.phone)}</a><a href="mailto:${escape(b.email)}">${escape(b.email)}</a></div><p class="eyebrow">GUEST’S NOTE</p><p class="guest-note">${escape(b.notes||'No special requests.')}</p><form class="edit-form" id="edit-form"><label>Booking status<select name="status">${Object.entries(labels).map(([key,label])=>`<option value="${key}" ${key===b.status?'selected':''}>${label}</option>`).join('')}</select></label><label>Staff notes<textarea name="staff_notes" maxlength="2000" placeholder="Called to confirm, high chair needed…">${escape(b.staff_notes)}</textarea></label><button class="primary">Save changes</button><p id="save-message" role="status"></p></form><h3>Booking history</h3><p class="footnote">Matched by both email and phone. Bookings are separate from attended visits.</p><div id="history">Loading history…</div>`;
+  $('detail-content').innerHTML=`<h2 id="detail-title">${escape(b.name)}</h2><p><strong>${venueNames[b.venue]}</strong> · ${escape(b.date)} · ${escape(b.time)} · ${b.guests} guests</p><div class="contact-links"><a href="tel:${escape(b.phone)}">Call ${escape(b.phone)}</a><a href="mailto:${escape(b.email)}">${escape(b.email)}</a></div><p class="eyebrow">GUEST’S NOTE</p><p class="guest-note">${escape(b.notes||'No special requests.')}</p><form class="edit-form" id="edit-form"><label>Booking status<select name="status">${Object.entries(labels).map(([key,label])=>`<option value="${key}" ${key===b.status?'selected':''}>${label}</option>`).join('')}</select></label><label>Staff notes<textarea name="staff_notes" maxlength="2000" placeholder="Called to confirm, high chair needed…">${escape(b.staff_notes)}</textarea></label><button class="primary">Save ${venueNames[b.venue]} changes</button><p id="save-message" role="status"></p></form><h3>Booking history</h3><p id="guest-venues"></p><p class="footnote">Matched by both email and phone. Bookings are separate from attended visits.</p><div id="history">Loading history…</div>`;
   $('details').showModal();
-  $('edit-form').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;const button=form.querySelector('button');button.disabled=true;try{await api('/api/bookings/'+b.id,{method:'PATCH',body:JSON.stringify({status:form.status.value,staff_notes:form.staff_notes.value,version:b.version})});$('details').close();await refresh();}catch(error){if($('save-message'))$('save-message').textContent=error.message;}finally{button.disabled=false}};
-  try{const result=await api('/api/customers/'+b.customer_id);if($('history'))$('history').innerHTML=result.bookings.map(h=>`<div class="history-row">${escape(h.date)} · ${escape(h.time)} · ${h.guests} guests<span>${labels[h.status]}</span></div>`).join('');}catch(error){if($('history'))$('history').textContent=error.message;}
+  $('edit-form').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;const button=form.querySelector('button');button.disabled=true;try{await api('/api/bookings/'+b.id+'?venue='+b.venue,{method:'PATCH',body:JSON.stringify({status:form.status.value,staff_notes:form.staff_notes.value,version:b.version})});$('details').close();await refresh();}catch(error){if($('save-message'))$('save-message').textContent=error.message;}finally{button.disabled=false}};
+  const historyList=$('history'), tags=$('guest-venues');
+  try {
+    const result=await api('/api/customers/'+b.customer_id);
+    tags.textContent='Guest at '+[...new Set(result.bookings.map(h=>venueNames[h.venue]))].join(' and ');
+    historyList.innerHTML=result.bookings.map(h=>`<div class="history-row">${venueNames[h.venue]} · ${escape(h.date)} · ${escape(h.time)} · ${h.guests} guests<span>${labels[h.status]}</span></div>`).join('');
+  } catch(error) { historyList.textContent=error.message; }
 };
 function tick(){if(!loggedIn||document.hidden)return;if(followToday&&$('date').value!==brisbaneToday()){$('date').value=brisbaneToday();}refresh();}
 
@@ -118,7 +171,7 @@ function renderReceived(result,range) {
       rows.push('<div class="received-day"><h3>'+label+dayText(previousDay)+'</h3><strong>'+b.day_total+(b.day_total===1?' booking':' bookings')+'</strong></div>');
     }
     const time=localClock.format(new Date(b.created_at));
-    rows.push(`<a class="received-row" href="${dailyLink(b.date)}#booking-${encodeURIComponent(b.id)}"><time datetime="${escape(b.created_at)}">Received ${time}</time><div><strong>${escape(b.name)}</strong><small>Table for ${b.guests} · ${dayText(b.date)} · ${escape(b.time)}</small></div><span class="badge">${labels[b.status]}</span></a>`);
+    rows.push(`<a class="received-row" href="${dailyLink(b.date)}#booking-${encodeURIComponent(b.id)}"><time datetime="${escape(b.created_at)}">Received ${time}</time><div><strong>${escape(b.name)}</strong><small>${venueNames[b.venue]} · Table for ${b.guests} · ${dayText(b.date)} · ${escape(b.time)}</small></div><span class="badge">${labels[b.status]}</span></a>`);
   }
   $('received-list').innerHTML=rows.join('')||'<p class="empty">No bookings received in this period.</p>';
   receivedPage=result.page;
@@ -156,6 +209,14 @@ for(const [id,step] of [['month-prev',-1],['month-next',1]]) $(id).onclick=()=>{
   const day=new Date(calendarMonth+'-01T12:00:00Z');
   day.setUTCMonth(day.getUTCMonth()+step);calendarMonth=day.toISOString().slice(0,7);refresh();
 };
+// Wake at the Brisbane service boundary, even between the ordinary refreshes.
+function scheduleShiftChange() {
+  const now=new Date(), day=brisbaneToday(now);
+  const next=Number(brisbaneHour.format(now))<13 ? day+'T13:00:00+10:00' : offsetDay(day,1)+'T00:00:00+10:00';
+  setTimeout(()=>{tick();scheduleShiftChange();},Math.max(1,Date.parse(next)-now.getTime()));
+}
+$('details').addEventListener('close',()=>{if(loggedIn && currentShift().key!==shift.key) tick();});
+scheduleShiftChange();
 setInterval(tick,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
 refresh();

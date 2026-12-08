@@ -26,3 +26,8 @@
 #report-sync{max-width:850px;margin:20px auto}
 .booking:target{outline:2px solid var(--orange);outline-offset:2px}
 @media(max-width:600px){.received-row{grid-template-columns:1fr auto;gap:4px 10px}.received-row time{grid-column:1/-1}.received-day h3{font-size:20px}.calendar a{min-height:48px}.month-controls h2{font-size:24px}}
+
+.venue-switch {display:inline-flex; gap:4px; margin:0 0 24px; padding:4px; border:1px solid var(--line); border-radius:8px; background:white}
+.venue-switch button {min-height:44px; padding:8px 20px; border:0; border-radius:5px; color:var(--green); background:transparent}
+.venue-switch button[aria-pressed="true"] {background:var(--green); color:var(--paper)}
+.venue-switch button:active {opacity:.8}
