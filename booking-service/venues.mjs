@@ -41,7 +41,7 @@ export function steakhouseSlots(db, schedule, date, guests, now) {
   if (!schedule) throw new SittingError('Online sittings are closed. Please call 0436 340 324.', 503);
   const start = today(now);
   if (!validDate(date) || date < start || date > addDays(start, schedule.horizon)) throw new SittingError('Choose an available future service date.', 422);
-  if (!Number.isSafeInteger(guests) || guests < 1 || guests > schedule.maxGuests) throw new SittingError('Please call 0436 340 324 for this party size.', 422);
+  if (!Number.isSafeInteger(guests) || guests < 1) throw new SittingError('Please call 0436 340 324 for this party size.', 422);
   const day = new Date(date + 'T12:00:00Z').getUTCDay();
   const open = schedule.weekdays.includes(day) && !schedule.closedDates.includes(date);
   const occupied = db.prepare(`SELECT time, SUM(guests) AS covers FROM bookings WHERE venue='steakhouse' AND date=?
@@ -51,7 +51,9 @@ export function steakhouseSlots(db, schedule, date, guests, now) {
   for (let minute=780; minute<=schedule.lastSitting; minute+=schedule.interval) {
     const time = String(Math.floor(minute/60)).padStart(2,'0') + ':' + String(minute%60).padStart(2,'0');
     const future = Date.parse(date+'T'+time+':00+10:00') > now.getTime();
-    slots.push({time,service:minute>=schedule.dinnerStart?'dinner':'lunch',available:open && future && guests+(covers.get(time)||0)<=schedule.covers});
+    const canEnquire=open && future;
+    const available=canEnquire && guests<=schedule.maxGuests && guests+(covers.get(time)||0)<=schedule.covers;
+    slots.push({time,service:minute>=schedule.dinnerStart?'dinner':'lunch',canEnquire,available});
   }
   return slots;
 }

@@ -153,3 +153,17 @@ test('guest route accepts steakhouse bookings without a PIN and one staff sessio
   }
   assert.equal((await request('/api/bookings?venue=unknown','GET',null,staff,auth)).code,400);
 });
+
+test('fourteen guests book online and larger groups can choose a preferred time to call about',t=>{
+  const groupSchedule={...schedule,maxGuests:14,closedDates:['2027-01-14']};
+  const s=fixture(t,groupSchedule);
+  assert.equal(s.create({...steak,guests:14},randomUUID(),now,'steakhouse').status,'confirmed');
+  for(const guests of [15,50,1000]) {
+    const times=s.availability(steak.date,guests,now);
+    assert.equal(times.slots.filter(slot=>slot.canEnquire).length,16);
+    assert.equal(times.slots.some(slot=>slot.available),false);
+    assert.equal(s.availability('2027-01-14',guests,now).slots.some(slot=>slot.canEnquire),false);
+    assert.throws(()=>s.create({...steak,guests},randomUUID(),now,'steakhouse'),/call/i);
+  }
+  assert.equal(s.list(steak.date,'steakhouse').length,1);
+});

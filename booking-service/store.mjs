@@ -75,6 +75,7 @@ export function openStore(path, {steakhouse = null} = {}) {
   } catch(error) { db.exec('ROLLBACK'); throw error; }
 
   function sitting(date,time,guests,now) {
+    if (schedule && guests>schedule.maxGuests) throw new SittingError('Please call 0436 340 324 to arrange a group table.',422);
     const slot=steakhouseSlots(db,schedule,date,guests,now).find(s=>s.time===time && s.available);
     if (!slot) throw new SittingError('This sitting is unavailable. Please choose another time.');
     return slot.service;
@@ -107,7 +108,7 @@ export function openStore(path, {steakhouse = null} = {}) {
       if (!date) {
         for (let day=start; day<=maxDate && (!firstDinner || !firstLunch); day=addDays(day,1)) {
           const choices=day===start ? slots : steakhouseSlots(db,schedule,day,guests,now);
-          for (const slot of choices.filter(s=>s.available)) {
+          for (const slot of choices.filter(s=>guests>schedule.maxGuests?s.canEnquire:s.available)) {
             firstAvailable ??= {date:day,time:slot.time};
             if (slot.service==='lunch') firstLunch ??= {date:day,time:slot.time};
             else firstDinner ??= {date:day,time:slot.time};
