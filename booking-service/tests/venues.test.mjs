@@ -9,7 +9,7 @@ import {Readable} from 'node:stream';
 import {openStore,today} from '../store.mjs';
 import {addDays} from '../venues.mjs';
 import {makeHandler} from '../server.mjs';
-import {mailBatch} from '../mail-worker.mjs';
+import {mailBatch,createMailRoutes} from '../mail-worker.mjs';
 import {renderBookingEmail} from '../booking-email.mjs';
 
 const schedule={weekdays:[0,1,2,3,4,5,6],closedDates:[],dinnerStart:960,lastSitting:1230,interval:30,maxGuests:8,covers:32,horizon:90};
@@ -73,7 +73,8 @@ test('worker sends venue-specific confirmations and eligible reminders; cancella
   const a=s.create(cafe,randomUUID(),now), b=s.create(steak,randomUUID(),now,'steakhouse');
   const lunch=s.create({...steak,time:'13:30'},randomUUID(),now,'steakhouse');
   const messages=[];
-  const deliver=clock=>mailBatch(s.db,{async sendMail(m){messages.push(m);}},()=>+clock)();
+  const routes=createMailRoutes({GOOGLE_MAIL_APP_PASSWORD:'fixture'},()=>({async sendMail(m){messages.push(m);}}));
+  const deliver=clock=>mailBatch(s.db,routes,()=>+clock)();
   await deliver(now);
   assert.equal(messages.length,3);
   for(const [id,meal,brand] of [[a.id,'breakfast','KINGS Café'],[lunch.id,'lunch','KINGS Steaks & Seafood'],[b.id,'dinner','KINGS Steaks & Seafood']]){
@@ -180,7 +181,8 @@ test('the booth confirmation includes only this booking’s guest request and em
   s.create(request,key,now,'steakhouse');
   s.db.prepare('UPDATE bookings SET staff_notes=? WHERE id=?').run('Staff only',b.id);
   const sent=[];
-  const deliver=mailBatch(s.db,{sendMail:async m=>sent.push(m)},()=>+now);
+  const routes=createMailRoutes({GOOGLE_MAIL_APP_PASSWORD:'fixture'},()=>({sendMail:async m=>sent.push(m)}));
+  const deliver=mailBatch(s.db,routes,()=>+now);
   await deliver(); await deliver();
   assert.equal(sent.length,1);
   const [mail]=sent;
@@ -218,4 +220,124 @@ test('solo lunch skips blank requests and no other email uses the booth header o
     assert.equal(mail.attachments,undefined);
     assert.doesNotMatch(mail.text+mail.html,/Only on confirmation|cid:booth/);
   }
+});
+
+const steakSender='bookings@kingssteaksandseafood.com.au';
+const dualMail={GOOGLE_MAIL_APP_PASSWORD:'cafe fixture',STEAKHOUSE_RESEND_API_KEY:'steak-fixture',STEAKHOUSE_MAIL_FROM:steakSender};
+
+test('all five steakhouse jobs use the dedicated sender while breakfast stays on Google',async t=>{
+  const s=fixture(t);
+  const google=[],resend=[];
+  const routes=createMailRoutes(dualMail,opts=>{
+    assert.equal(opts.secure,true);
+    assert.equal(opts.port,465);
+    const cafe=opts.host==='smtp.gmail.com';
+    if(!cafe) assert.equal(opts.host,'smtp.resend.com');
+    assert.equal(opts.auth.user,cafe?'info@kingsaustralia.com':'resend');
+    assert.equal(opts.auth.pass,cafe?'cafefixture':'steak-fixture');
+    return {async sendMail(m){(cafe?google:resend).push(m);}};
+  });
+  s.create(cafe,randomUUID(),now);
+  const id=s.create({...steak,notes:'Booth please'},randomUUID(),now,'steakhouse').id;
+  for(const {due} of s.db.prepare('SELECT DISTINCT due FROM booking_mail ORDER BY due').all()) {
+    await mailBatch(s.db,routes,()=>due)();
+  }
+  assert.equal(google.length,5);
+  assert.equal(resend.length,5);
+  for(const m of google) {
+    assert.equal(m.from.address,'info@kingsaustralia.com');
+    assert.equal(m.replyTo,m.from.address);
+    assert.equal(m.headers,undefined);
+    assert.doesNotMatch(m.text,/Booth please/);
+  }
+  assert.equal(new Set(resend.map(m=>m.headers['Resend-Idempotency-Key'])).size,5);
+  for(const m of resend) {
+    assert.equal(m.from.address,steakSender);
+    assert.equal(m.replyTo,m.from.address);
+    assert.equal(m.from.name,'KINGS Steaks & Seafood');
+    assert.match(m.messageId,/@kingssteaksandseafood\.com\.au>$/);
+    assert.equal(m.to.address,steak.email);
+  }
+  assert.equal(resend[0].headers['Resend-Idempotency-Key'],'steakhouse/'+id+'/confirmed');
+  assert.match(resend[0].html,/Booth please/);
+  assert.equal(resend[0].attachments.length,2);
+});
+
+test('staged keys leave current mail alone and an incomplete switch isolates only the affected venue',async t=>{
+  const s=fixture(t);
+  const sent=[];
+  const connect=()=>({async sendMail(m){sent.push(m.from.address);}});
+  const staged=createMailRoutes({...dualMail,STEAKHOUSE_MAIL_FROM:''},connect);
+  assert.equal(staged.steakhouse,staged.cafe);
+  assert.equal(createMailRoutes({...dualMail,STEAKHOUSE_MAIL_FROM:'wrong@example.com'},connect).steakhouse,null);
+  s.create(steak,randomUUID(),now,'steakhouse');
+  s.create(cafe,randomUUID(),now);
+  const disabled=createMailRoutes({...dualMail,STEAKHOUSE_RESEND_API_KEY:''},connect);
+  await mailBatch(s.db,disabled,()=>+now)();
+  assert.deepEqual(sent,['info@kingsaustralia.com']);
+  const solo=createMailRoutes({...dualMail,GOOGLE_MAIL_APP_PASSWORD:''},connect);
+  await mailBatch(s.db,solo,()=>+now)();
+  assert.deepEqual(sent,['info@kingsaustralia.com',steakSender]);
+});
+
+test('an ambiguous steakhouse SMTP error retries with the same key without falling back or sending twice',async t=>{
+  const s=fixture(t);
+  s.create(steak,randomUUID(),now,'steakhouse');
+  let clock=+now;
+  const keys=[];
+  const routes=createMailRoutes(dualMail,options=>({async sendMail(m){
+    assert.equal(options.host,'smtp.resend.com');
+    keys.push(m.headers['Resend-Idempotency-Key']);
+    if(keys.length===1) throw Object.assign(Error('temporary'),{responseCode:451});
+  }}));
+  const tick=mailBatch(s.db,routes,()=>clock);
+  await tick();await tick();
+  assert.equal(keys.length,1);
+  clock+=61000;await tick();await tick();
+  assert.equal(keys.length,2);
+  assert.equal(keys[0],keys[1]);
+  assert.equal(s.db.prepare("SELECT state FROM booking_mail WHERE kind='confirmed'").get().state,'sent');
+});
+
+test('no-reply confirmations and reminders include call instructions without changing cafe content',async t=>{
+  const s=fixture(t);
+  const sent=[];
+  const from='no-reply@kingssteaksandseafood.com.au';
+  const routes=createMailRoutes({...dualMail,STEAKHOUSE_MAIL_FROM:from},()=>({async sendMail(m){sent.push(m);}}));
+  s.create(steak,randomUUID(),now,'steakhouse');
+  s.create(cafe,randomUUID(),now);
+  for(const {due} of s.db.prepare('SELECT DISTINCT due FROM booking_mail ORDER BY due').all()) {
+    await mailBatch(s.db,routes,()=>due)();
+  }
+  assert.equal(sent.filter(m=>m.from.address===from).length,5);
+  for(const m of sent){
+    if(m.from.address===from) {
+      assert.equal(m.replyTo,from);
+      assert.match(m.html,/tel:\+61436340324/);
+      assert.match(m.text,/0436 340 324/);
+      assert.match(m.html,/Replies to this email are not monitored/);
+      assert.match(m.text,/Replies to this email are not monitored/);
+      assert.doesNotMatch(m.text+m.html,/kingsaustralia\.com|kingscafe\.com\.au/);
+    } else {
+      assert.doesNotMatch(m.html+m.text,/Replies to this email are not monitored/);
+    }
+  }
+});
+
+test('test command requires a private sending key and exactly one recipient and never uses Google',async()=>{
+  const {sendSample}=await import('../send-steakhouse-sample.mjs');
+  const messages=[];
+  const connect=options=>({async sendMail(mail){
+    assert.equal(options.host,'smtp.resend.com');
+    messages.push(mail);
+    return {accepted:[mail.to.address],rejected:[],messageId:mail.messageId};
+  }});
+  const env=dualMail;
+  await assert.rejects(sendSample('no-reply','a@example.org,b@example.org',{env,connect}));
+  await assert.rejects(sendSample('no-reply','a@example.org',{env:{GOOGLE_MAIL_APP_PASSWORD:'fixture'},connect}));
+  await sendSample('no-reply','a@example.org',{env,connect});
+  assert.equal(messages.length,1);
+  assert.match(messages[0].subject,/^\[TEST\] Table for 4 confirmed/);
+  assert.equal(messages[0].from.address,'no-reply@kingssteaksandseafood.com.au');
+  assert.equal(messages[0].attachments.length,2);
 });

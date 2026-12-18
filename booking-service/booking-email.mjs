@@ -81,7 +81,7 @@ function steakhouseMessage(kind, service) {
   };
 }
 
-export function renderBookingEmail(kind, booking) {
+export function renderBookingEmail(kind, booking, {noReply=false}={}) {
   const venueId=requireVenue(booking.venue ?? 'cafe');
   const venue=venues[venueId];
   const isCafe=venueId==='cafe';
@@ -99,9 +99,10 @@ export function renderBookingEmail(kind, booking) {
   if (venueId === 'steakhouse' && kind === 'confirmed') {
     const shortDay = format({weekday:'long'}) + ', ' + format({day:'numeric', month:'long'});
     const fullDay = shortDay + ' ' + format({year:'numeric'});
-    return steakhouseConfirmation({booking, venue, greeting, day:fullDay, shortDay, time, esc, telephone, phoneLink});
+    return steakhouseConfirmation({booking, venue, greeting, day:fullDay, shortDay, time, esc, telephone, phoneLink, noReply});
   }
   const m=isCafe ? cafeMessage(kind) : steakhouseMessage(kind,booking.service);
+  if(!isCafe && noReply) m.help='For changes or cancellations, call '+telephone+'. Replies to this email are not monitored.';
   const rows = [['Date',day],['Time',time + ' (Queensland)'],['Party',party],['Where',venue.address]];
   const details = rows.map(([label,value]) =>
     '<tr><th scope="row" style="width:24%;font:normal 14px/21px Arial,sans-serif;text-align:left;padding:9px 8px 9px 0;border-bottom:1px solid #d9d2c4;color:#514d45;vertical-align:top">' + label + '</th>' +

@@ -1,6 +1,6 @@
 # KINGS booking book
 
-A small Node.js service with SQLite storage and a responsive staff page. Booking email is delivered through Google Workspace when configured. Requires Node 22.13+ (tested on 22.23.1); Node 22 still labels its built-in SQLite module experimental.
+A small Node.js service with SQLite storage and a responsive staff page. The café sends through Google Workspace. The steakhouse can use its own verified sender. Requires Node 22.13+ (tested on 22.23.1). Node 22 still labels its built-in SQLite module experimental.
 
 ## Run locally
 
@@ -16,7 +16,16 @@ Open `http://localhost:4174/bookings`. Set `DATABASE_PATH` to choose storage; de
 
 The shared four-digit PIN is generated beside the database in a mode-0600 file named `staff-pin`. A manager can read it in the private Render shell or set a replacement using the `STAFF_PIN` environment secret.
 
-To enable mail, set `GOOGLE_MAIL_APP_PASSWORD` privately for `info@kingsaustralia.com`. Delivery uses authenticated SMTP over TLS. The SQLite queue records confirmation, three-days-before, one-day-before and previous-evening messages for new reservations.
+## Booking email
+
+Set `GOOGLE_MAIL_APP_PASSWORD` privately for `info@kingsaustralia.com`. Both venues use this route until a steakhouse sender is selected. SQLite queues one confirmation and eligible reminders 72 hours before, 24 hours before, the previous evening at 5 pm Brisbane time and 3 hours before the sitting.
+
+The active service reads these settings from its Render environment. Keep credentials out of the repository. A sender change affects future deliveries, including pending reminders. Previously sent messages stay sent.
+
+1. Verify `kingssteaksandseafood.com.au` in Resend using its exact DKIM record and its return-path MX and SPF records. Keep the website records and the existing DMARC policy intact. Verify forwarding separately if using the bookings address for replies.
+2. Stage a domain-restricted sending key in `STEAKHOUSE_RESEND_API_KEY` and deploy. Leave `STEAKHOUSE_MAIL_FROM` unset during testing.
+3. From the Render shell, run `node booking-service/send-steakhouse-sample.mjs bookings recipient@example.com` with an authorised recipient substituted. Use `no-reply` instead of `bookings` if forwarding is unavailable. This command sends one labelled example without accessing the booking database. Verify the recipient inbox, both sizes of the inline booth artwork, and the authentication results. An SMTP success alone only confirms acceptance by the provider.
+4. Set `STEAKHOUSE_MAIL_FROM` to the tested address, either `bookings@kingssteaksandseafood.com.au` or `no-reply@kingssteaksandseafood.com.au`. Deploy and verify the startup log identifies each venue's sender. An invalid sender or missing key pauses the selected steakhouse route. Unset the address and redeploy to restore the shared Google sender.
 
 ## Deploy the landing page and bookings together
 

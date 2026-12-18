@@ -9,13 +9,13 @@ const small = 'font:700 11.5px/16px '+body+';letter-spacing:1.6px;text-transform
 function booth(size) {
   const filename = `booth-${size}.jpg`;
   return {
-    filename, cid: filename + '@kingsaustralia.com',
+    filename, cid: filename + '@kingssteaksandseafood.com.au',
     contentType: 'image/jpeg', contentDisposition: 'inline',
     content: readFileSync(new URL('./email-assets/' + filename, import.meta.url))
   };
 }
 
-export function steakhouseConfirmation({booking, venue, greeting, day, shortDay, time, esc, telephone, phoneLink}) {
+export function steakhouseConfirmation({booking, venue, greeting, day, shortDay, time, esc, telephone, phoneLink, noReply}) {
   const {guests, service} = booking;
   const name = booking.name.trim().replace(/\s+/g, ' ');
   const notes = (booking.notes || '').trim().replace(/\r\n?/g, '\n');
@@ -31,7 +31,8 @@ export function steakhouseConfirmation({booking, venue, greeting, day, shortDay,
     `Date: ${day}\nTime (AEST): ${time}\nGuests: ${party}`,
     ...(notes ? [`Your Special Request\n“${notes}”\nWe’ve let our team know. We’ll do our best to make it happen.`] : []),
     `${venue.name}\n${venue.address}\nGet Directions: ${venue.directions}`,
-    `Need to change or cancel? Call us on ${telephone}.`
+    `Need to change or cancel? Call us on ${telephone}.` +
+      (noReply ? '\nReplies to this email are not monitored.' : '')
   ].join('\n\n');
   const html = `<!doctype html>
 <html lang="en-AU">
@@ -123,6 +124,7 @@ ${notes ? `<tr><td class="note" style="padding:24px 0 25px;border-bottom:1px sol
 </table></td></tr>
 <tr><td class="pad" bgcolor="#191a17" align="center" style="padding:20px 30px;background:#191a17;color:#faf4ea;font:400 15px/24px ${body}">
   Need to change or cancel? <span class="help">Call us on <a href="${phoneLink}" style="color:#eb752d;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap">${telephone}</a>.</span>
+  ${noReply ? '<div style="margin-top:4px;font-size:14px;line-height:20px;color:#e4dcd0">Replies to this email are not monitored.</div>' : ''}
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
