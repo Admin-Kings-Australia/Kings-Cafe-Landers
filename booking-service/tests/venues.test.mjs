@@ -86,21 +86,23 @@ test('worker sends venue-specific confirmations and eligible reminders; cancella
     assert.ok(decodeURIComponent(mail.text.replaceAll('+',' ')).includes(brand));
     if(meal!=='breakfast') assert.doesNotMatch(mail.html,/KINGS Café|breakfast-preview|kingscafe\.com/i);
     const jobs=s.db.prepare('SELECT kind,due FROM booking_mail WHERE booking_id=? ORDER BY due').all(id);
-    assert.equal(jobs.length,5);
+    assert.equal(jobs.length,meal==='breakfast'?5:3);
     const visit=Date.parse((meal==='breakfast'?cafe.date:steak.date)+'T'+(meal==='breakfast'?cafe.time:meal==='lunch'?'13:30':steak.time)+':00+10:00');
-    for(const [kind,hours] of [['threeDays',72],['oneDay',24],['threeHours',3]]) assert.equal(jobs.find(j=>j.kind===kind).due,visit-hours*3600000);
-    assert.equal(jobs.find(j=>j.kind==='evening').due,Date.parse((meal==='breakfast'?'2027-01-11':'2027-01-12')+'T17:00:00+10:00'));
+    const timings=meal==='breakfast'?[['threeDays',72],['oneDay',24],['threeHours',3]]:[['oneDay',24],['twoHours',2]];
+    for(const [kind,hours] of timings) assert.equal(jobs.find(j=>j.kind===kind).due,visit-hours*3600000);
+    if(meal==='breakfast') assert.equal(jobs.find(j=>j.kind==='evening').due,Date.parse((meal==='breakfast'?'2027-01-11':'2027-01-12')+'T17:00:00+10:00'));
   }
   s.update(b.id,{status:'cancelled',staff_notes:'Preview',version:1},'steakhouse');
   const jobs=s.db.prepare("SELECT * FROM booking_mail WHERE state='waiting' ORDER BY due").all();
-  assert.equal(jobs.length,8);
+  assert.equal(jobs.length,6);
   for(const job of jobs) await deliver(job.due);
-  assert.equal(messages.length,11);assert.equal(messages.filter(m=>m.messageId.includes(b.id)).length,1);
-  assert.equal(messages.filter(m=>m.messageId.includes(lunch.id) && m.text.includes('lunch')).length,5);
-  for(const kind of ['confirmed','threeDays','oneDay','evening','threeHours']){
+  assert.equal(messages.length,9);assert.equal(messages.filter(m=>m.messageId.includes(b.id)).length,1);
+  assert.equal(messages.filter(m=>m.messageId.includes(lunch.id) && /lunch/i.test(m.text)).length,3);
+  for(const kind of ['confirmed','oneDay','twoHours']){
     const m=renderBookingEmail(kind,{...steak,venue:'steakhouse',service:'dinner'});
     if(kind==='confirmed') assert.match(m.preheader,/dinner/i);
-    else assert.match(m.subject,/dinner/i);
+    else if(kind==='twoHours') assert.match(m.subject,/dinner/i);
+    else assert.match(m.subject,/tomorrow/);
     assert.doesNotMatch(m.text,/café|breakfast/i);
     assert.match(decodeURIComponent(m.text.replaceAll('+',' ')),/destination=KINGS Steaks & Seafood, 10A Frank Street/);
   }
@@ -206,7 +208,7 @@ test('the booth confirmation includes only this booking’s guest request and em
   }
 });
 
-test('solo lunch skips blank requests and no other email uses the booth header or guest notes',()=>{
+test('solo lunch skips blank requests and non-reservation messages exclude booth artwork and notes',()=>{
   const guest={...steak,venue:'steakhouse',service:'lunch',time:'13:00',guests:1,notes:'   '};
   const solo=renderBookingEmail('confirmed',guest);
   assert.match(solo.subject,/Table for 1 confirmed .*1:00 pm/);
@@ -215,7 +217,7 @@ test('solo lunch skips blank requests and no other email uses the booth header o
     assert.match(part,/for lunch!/);
     assert.doesNotMatch(part,/Special Request|let our team know|dinner/);
   }
-  for(const [kind,booking] of [['confirmed',cafe],['received',guest],['oneDay',guest],['threeDays',guest],['evening',guest],['threeHours',guest]]) {
+  for(const [kind,booking] of [['confirmed',cafe],['received',guest]]) {
     const mail=renderBookingEmail(kind,{...booking,notes:'Only on confirmation'});
     assert.equal(mail.attachments,undefined);
     assert.doesNotMatch(mail.text+mail.html,/Only on confirmation|cid:booth/);
@@ -225,7 +227,7 @@ test('solo lunch skips blank requests and no other email uses the booth header o
 const steakSender='bookings@kingssteaksandseafood.com.au';
 const dualMail={GOOGLE_MAIL_APP_PASSWORD:'cafe fixture',STEAKHOUSE_RESEND_API_KEY:'steak-fixture',STEAKHOUSE_MAIL_FROM:steakSender};
 
-test('all five steakhouse jobs use the dedicated sender while breakfast stays on Google',async t=>{
+test('all three steakhouse jobs use the dedicated sender while breakfast stays on Google',async t=>{
   const s=fixture(t);
   const google=[],resend=[];
   const routes=createMailRoutes(dualMail,opts=>{
@@ -243,14 +245,14 @@ test('all five steakhouse jobs use the dedicated sender while breakfast stays on
     await mailBatch(s.db,routes,()=>due)();
   }
   assert.equal(google.length,5);
-  assert.equal(resend.length,5);
+  assert.equal(resend.length,3);
   for(const m of google) {
     assert.equal(m.from.address,'info@kingsaustralia.com');
     assert.equal(m.replyTo,m.from.address);
     assert.equal(m.headers,undefined);
     assert.doesNotMatch(m.text,/Booth please/);
   }
-  assert.equal(new Set(resend.map(m=>m.headers['Resend-Idempotency-Key'])).size,5);
+  assert.equal(new Set(resend.map(m=>m.headers['Resend-Idempotency-Key'])).size,3);
   for(const m of resend) {
     assert.equal(m.from.address,steakSender);
     assert.equal(m.replyTo,m.from.address);
@@ -309,7 +311,7 @@ test('no-reply confirmations and reminders include call instructions without cha
   for(const {due} of s.db.prepare('SELECT DISTINCT due FROM booking_mail ORDER BY due').all()) {
     await mailBatch(s.db,routes,()=>due)();
   }
-  assert.equal(sent.filter(m=>m.from.address===from).length,5);
+  assert.equal(sent.filter(m=>m.from.address===from).length,3);
   for(const m of sent){
     if(m.from.address===from) {
       assert.equal(m.replyTo,from);

@@ -18,13 +18,15 @@ The shared four-digit PIN is generated beside the database in a mode-0600 file n
 
 ## Booking email
 
-Set `GOOGLE_MAIL_APP_PASSWORD` privately for `info@kingsaustralia.com`. Both venues use this route until a steakhouse sender is selected. SQLite queues one confirmation and eligible reminders 72 hours before, 24 hours before, the previous evening at 5 pm Brisbane time and 3 hours before the sitting.
+Set `GOOGLE_MAIL_APP_PASSWORD` privately for `info@kingsaustralia.com`. Both venues use this route until a steakhouse sender is selected. SQLite queues a confirmation on booking. Café reminders remain at 72 hours, 24 hours, 5 pm the previous evening and 3 hours before the sitting. Steakhouse guests get reminders 24 hours and 2 hours before the table in Brisbane time. Cancelled bookings stop pending mail. Short-notice bookings skip reminder times already past.
+
+On startup the service retires pending steakhouse reminders from the previous schedule and adds missing future ones. It preserves delivery history. Guests who already received an evening or three-hour reminder skip its equivalent. The two-hour reminder expires ten minutes after its due time to prevent stale arrival advice. Artwork in email-assets/reminders covers the current sittings. If a new sitting has no artwork the heading uses live text.
 
 The active service reads these settings from its Render environment. Keep credentials out of the repository. A sender change affects future deliveries, including pending reminders. Previously sent messages stay sent.
 
 1. Verify `kingssteaksandseafood.com.au` in Resend using its exact DKIM record and its return-path MX and SPF records. Keep the website records and the existing DMARC policy intact. Verify forwarding separately if using the bookings address for replies.
 2. Stage a domain-restricted sending key in `STEAKHOUSE_RESEND_API_KEY` and deploy. Leave `STEAKHOUSE_MAIL_FROM` unset during testing.
-3. From the Render shell, run `node booking-service/send-steakhouse-sample.mjs bookings recipient@example.com` with an authorised recipient substituted. Use `no-reply` instead of `bookings` if forwarding is unavailable. This command sends one labelled example without accessing the booking database. Verify the recipient inbox, both sizes of the inline booth artwork, and the authentication results. An SMTP success alone only confirms acceptance by the provider.
+3. From the Render shell, run `node booking-service/send-steakhouse-sample.mjs bookings recipient@example.com` with an authorised recipient substituted. Use `no-reply` instead of `bookings` if forwarding is unavailable. This command sends one labelled example without accessing the booking database. An optional final argument of `oneDay` or `twoHours` selects one reminder sample. Verify the recipient inbox, both sizes of the inline booth artwork, and the authentication results. An SMTP success alone only confirms acceptance by the provider.
 4. Set `STEAKHOUSE_MAIL_FROM` to the tested address, either `bookings@kingssteaksandseafood.com.au` or `no-reply@kingssteaksandseafood.com.au`. Deploy and verify the startup log identifies each venue's sender. An invalid sender or missing key pauses the selected steakhouse route. Unset the address and redeploy to restore the shared Google sender.
 
 ## Deploy the landing page and bookings together

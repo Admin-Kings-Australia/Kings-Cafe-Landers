@@ -1,4 +1,4 @@
-import {backfillThreeHourReminders,queueBookingEmails} from './mail-schedule.mjs';
+import {reconcileReminders,queueBookingEmails} from './mail-schedule.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import {closeSync, mkdirSync, openSync, renameSync, rmSync} from 'node:fs';
 import {dirname, join} from 'node:path';
@@ -85,7 +85,8 @@ export function openStore(path, {steakhouse = null} = {}) {
     if (b.venue==='cafe') return result;
     return {...result,reference:b.id,date:b.date,time:b.time,guests:b.guests,service:b.service,venueName:venues[b.venue].name};
   }
-  backfillThreeHourReminders(db,new Date());
+  const changes=reconcileReminders(db,new Date());
+  if(process.env.NODE_ENV==='production') console.log('Steakhouse reminders 24h/2h ready',changes);
   return {
     db,
     countTraffic(event) {
@@ -134,7 +135,7 @@ export function openStore(path, {steakhouse = null} = {}) {
         db.prepare('INSERT OR IGNORE INTO customers VALUES(?,?,?)').run(randomUUID(),b.email,b.phone);
         const customer=db.prepare('SELECT id FROM customers WHERE email=? AND phone=?').get(b.email,b.phone);
         db.prepare(`INSERT INTO bookings(id,customer_id,name,date,time,guests,notes,status,attribution,created_at,request_key,payload_hash,venue,service) VALUES(?,?,?,?,?,?,?,'confirmed',?,?,?,?,?,?)`).run(id,customer.id,b.name,b.date,b.time,b.guests,b.notes,JSON.stringify(b.attribution),now.toISOString(),key,hash,venue,service);
-        queueBookingEmails(db,id,b,now);
+        queueBookingEmails(db,id,b,now,venue);
         db.exec('COMMIT');return receipt({...b,id,venue,service,status:'confirmed'},false);
       } catch(error) {db.exec('ROLLBACK');throw error;}
     },
@@ -191,7 +192,7 @@ export function openStore(path, {steakhouse = null} = {}) {
         }
         const changed=db.prepare('UPDATE bookings SET status=?,staff_notes=?,version=version+1 WHERE id=? AND version=?').run(status,staff_notes.trim(),id,version).changes>0;
         if(changed && status!==before.status) {
-          if(status==='confirmed') queueBookingEmails(db,id,before,new Date());
+          if(status==='confirmed') queueBookingEmails(db,id,before,new Date(),venue);
           else db.prepare("UPDATE booking_mail SET state='skipped' WHERE booking_id=? AND state='waiting'").run(id);
         }
         db.exec('COMMIT');return changed;

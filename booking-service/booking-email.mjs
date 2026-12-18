@@ -1,5 +1,5 @@
 import {venues,requireVenue} from './venues.mjs';
-import {steakhouseConfirmation} from './steakhouse-confirmation.mjs';
+import {steakhouseEmail} from './steakhouse-confirmation.mjs';
 
 const host = 'https://kingscafe.com.au';
 const telephone = '0436 340 324';
@@ -59,24 +59,13 @@ function cafeMessage(kind) {
 }
 
 function steakhouseMessage(kind, service) {
-  const name=venues.steakhouse.name;
-  const letter=service[0].toUpperCase()+service.slice(1);
-  const subjects={
-    received: 'We’ve received your '+service+' booking request',
-    threeDays: 'Your '+service+' booking is in three days',
-    oneDay: 'See you for '+service+' tomorrow',
-    evening: 'Your table for '+service+' tomorrow',
-    threeHours: 'See you for '+service+' in three hours'
-  };
-  if (!Object.hasOwn(subjects,kind)) throw Error('Unknown booking email type.');
-  const pending=kind==='received';
+  if (kind!=='received') throw Error('Unknown booking email type.');
+  const title='We’ve received your '+service+' booking request';
   return {
-    subject:subjects[kind]+' · '+name, title:subjects[kind],
-    preheader:letter+' at '+name+' in Labrador.',
-    intro:pending ? 'Our Labrador team will check your requested sitting and get back to you.'
-      : 'Your '+service+' table is reserved at '+name+'. We look forward to seeing you on Frank Street.',
-    detailHeading:pending?'Requested sitting':'Your reservation',
-    action:pending?'Call the Restaurant':'Get Directions', href:pending?phoneLink:venues.steakhouse.directions,
+    subject:title+' · '+venues.steakhouse.name, title,
+    preheader:service[0].toUpperCase()+service.slice(1)+' at '+venues.steakhouse.name+' in Labrador.',
+    intro:'Our Labrador team will check your requested sitting and get back to you.',
+    detailHeading:'Requested sitting', action:'Call the Restaurant', href:phoneLink,
     help:'To change your table, call 0436 340 324.'
   };
 }
@@ -96,10 +85,10 @@ export function renderBookingEmail(kind, booking, {noReply=false}={}) {
   const party = booking.guests + (booking.guests === 1 ? ' guest' : ' guests');
   const first = String(booking.name || '').trim().split(/\s+/)[0];
   const greeting = first ? 'Hi ' + first + ',' : 'Hello,';
-  if (venueId === 'steakhouse' && kind === 'confirmed') {
+  if (venueId === 'steakhouse' && ['confirmed','oneDay','twoHours'].includes(kind)) {
     const shortDay = format({weekday:'long'}) + ', ' + format({day:'numeric', month:'long'});
     const fullDay = shortDay + ' ' + format({year:'numeric'});
-    return steakhouseConfirmation({booking, venue, greeting, day:fullDay, shortDay, time, esc, telephone, phoneLink, noReply});
+    return steakhouseEmail({kind, booking, venue, greeting, day:fullDay, shortDay, time, esc, telephone, phoneLink, noReply});
   }
   const m=isCafe ? cafeMessage(kind) : steakhouseMessage(kind,booking.service);
   if(!isCafe && noReply) m.help='For changes or cancellations, call '+telephone+'. Replies to this email are not monitored.';

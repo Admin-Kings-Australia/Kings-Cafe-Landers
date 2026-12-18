@@ -59,7 +59,7 @@ export function mailBatch(db,routes,clock=Date.now) {
         db.prepare("UPDATE booking_mail SET state='skipped' WHERE state='waiting' AND expires<=?").run(now);
         const job=db.prepare(`SELECT m.*,b.venue,b.service,b.name,b.date,b.time,b.guests,b.notes,c.email FROM booking_mail m JOIN bookings b ON b.id=m.booking_id JOIN customers c ON b.customer_id=c.id
           WHERE m.state='waiting' AND m.next_try<=? AND b.status='confirmed'
-          AND ((b.venue='cafe' AND ?) OR (b.venue='steakhouse' AND ?))
+          AND ((b.venue='cafe' AND ?) OR (b.venue='steakhouse' AND ? AND m.kind IN ('confirmed','oneDay','twoHours')))
           AND (m.kind='confirmed' OR NOT EXISTS
             (SELECT 1 FROM booking_mail receipt WHERE receipt.booking_id=m.booking_id AND receipt.kind='confirmed' AND receipt.state!='sent'))
           ORDER BY m.due LIMIT 1`).get(now,Number(!!routes.cafe),Number(!!routes.steakhouse));
