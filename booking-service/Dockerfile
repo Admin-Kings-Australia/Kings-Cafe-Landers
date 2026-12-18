@@ -11,6 +11,7 @@ WORKDIR /app
 COPY booking-service/package*.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY --chown=node:node booking-service/*.mjs ./
+COPY --chown=node:node booking-service/email-assets ./email-assets
 COPY ["King's Cafe Landing Pages/escape-the-usual-breakfast/source/src/kings-map.js", "/King's Cafe Landing Pages/escape-the-usual-breakfast/source/src/kings-map.js"]
 COPY --chown=node:node booking-service/public ./public
 COPY --from=landing --chown=node:node /build/dist ./landing

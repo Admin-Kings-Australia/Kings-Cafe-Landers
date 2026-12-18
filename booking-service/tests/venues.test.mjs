@@ -79,7 +79,9 @@ test('worker sends venue-specific confirmations and eligible reminders; cancella
   for(const [id,meal,brand] of [[a.id,'breakfast','KINGS Café'],[lunch.id,'lunch','KINGS Steaks & Seafood'],[b.id,'dinner','KINGS Steaks & Seafood']]){
     const mail=messages.find(m=>m.messageId.includes(id));
     assert.equal(mail.from.address,'info@kingsaustralia.com');assert.equal(mail.from.name,brand);
-    assert.ok(mail.subject.includes(meal));assert.ok(mail.text.includes(brand));
+    if(meal==='breakfast') assert.ok(mail.subject.includes(meal));
+    else assert.match(mail.subject,/^Table for 2 confirmed · Wednesday, 13 January at (1:30|6:00) pm$/);
+    assert.ok(mail.text.includes(meal));assert.ok(mail.text.includes(brand));
     assert.ok(decodeURIComponent(mail.text.replaceAll('+',' ')).includes(brand));
     if(meal!=='breakfast') assert.doesNotMatch(mail.html,/KINGS Café|breakfast-preview|kingscafe\.com/i);
     const jobs=s.db.prepare('SELECT kind,due FROM booking_mail WHERE booking_id=? ORDER BY due').all(id);
@@ -93,10 +95,12 @@ test('worker sends venue-specific confirmations and eligible reminders; cancella
   assert.equal(jobs.length,8);
   for(const job of jobs) await deliver(job.due);
   assert.equal(messages.length,11);assert.equal(messages.filter(m=>m.messageId.includes(b.id)).length,1);
-  assert.equal(messages.filter(m=>m.messageId.includes(lunch.id) && m.subject.includes('lunch')).length,5);
+  assert.equal(messages.filter(m=>m.messageId.includes(lunch.id) && m.text.includes('lunch')).length,5);
   for(const kind of ['confirmed','threeDays','oneDay','evening','threeHours']){
     const m=renderBookingEmail(kind,{...steak,venue:'steakhouse',service:'dinner'});
-    assert.match(m.subject,/dinner/i);assert.doesNotMatch(m.text,/café|breakfast/i);
+    if(kind==='confirmed') assert.match(m.preheader,/dinner/i);
+    else assert.match(m.subject,/dinner/i);
+    assert.doesNotMatch(m.text,/café|breakfast/i);
     assert.match(decodeURIComponent(m.text.replaceAll('+',' ')),/destination=KINGS Steaks & Seafood, 10A Frank Street/);
   }
 });
@@ -166,4 +170,52 @@ test('fourteen guests book online and larger groups can choose a preferred time 
     assert.throws(()=>s.create({...steak,guests},randomUUID(),now,'steakhouse'),/call/i);
   }
   assert.equal(s.list(steak.date,'steakhouse').length,1);
+});
+
+test('the booth confirmation includes only this booking’s guest request and embeds both header sizes once', async t=>{
+  const s=fixture(t);
+  const key=randomUUID();
+  const request={...steak,name:"Ana O'Neil & Co",notes:'Window <seat> & quiet\r\nBirthday dinner'};
+  const b=s.create(request,key,now,'steakhouse');
+  s.create(request,key,now,'steakhouse');
+  s.db.prepare('UPDATE bookings SET staff_notes=? WHERE id=?').run('Staff only',b.id);
+  const sent=[];
+  const deliver=mailBatch(s.db,{sendMail:async m=>sent.push(m)},()=>+now);
+  await deliver(); await deliver();
+  assert.equal(sent.length,1);
+  const [mail]=sent;
+  assert.equal(mail.replyTo,'info@kingsaustralia.com');
+  assert.equal(mail.to.address,request.email);
+  assert.equal(mail.subject,'Table for 2 confirmed · Wednesday, 13 January at 6:00 pm');
+  assert.match(mail.html,/Hi Ana,/);
+  assert.match(mail.html,/Ana O&#39;Neil &amp; Co/);
+  assert.match(mail.html,/Wednesday, 13 January 2027/);
+  assert.match(mail.html,/Window &lt;seat&gt; &amp; quiet<br>Birthday dinner/);
+  assert.match(mail.text,/Window <seat> & quiet\nBirthday dinner/);
+  assert.match(mail.text,/We’ve let our team know/);
+  assert.match(mail.html,/tel:\+61436340324/);
+  assert.doesNotMatch(mail.html+mail.text,/Staff only|Olivia Martin|<seat onclick|srcdoc|data:image/);
+  assert.equal(mail.attachments.length,2);
+  for(const file of mail.attachments) {
+    assert.equal(file.contentDisposition,'inline');
+    assert.equal(file.contentType,'image/jpeg');
+    assert.equal(file.content.readUInt16BE(0),0xffd8);
+    assert.equal(mail.html.split('cid:'+file.cid).length,2);
+  }
+});
+
+test('solo lunch skips blank requests and no other email uses the booth header or guest notes',()=>{
+  const guest={...steak,venue:'steakhouse',service:'lunch',time:'13:00',guests:1,notes:'   '};
+  const solo=renderBookingEmail('confirmed',guest);
+  assert.match(solo.subject,/Table for 1 confirmed .*1:00 pm/);
+  for(const part of [solo.text,solo.html]) {
+    assert.match(part,/1 person/);
+    assert.match(part,/for lunch!/);
+    assert.doesNotMatch(part,/Special Request|let our team know|dinner/);
+  }
+  for(const [kind,booking] of [['confirmed',cafe],['received',guest],['oneDay',guest],['threeDays',guest],['evening',guest],['threeHours',guest]]) {
+    const mail=renderBookingEmail(kind,{...booking,notes:'Only on confirmation'});
+    assert.equal(mail.attachments,undefined);
+    assert.doesNotMatch(mail.text+mail.html,/Only on confirmation|cid:booth/);
+  }
 });

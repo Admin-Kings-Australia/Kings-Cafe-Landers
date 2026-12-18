@@ -1,4 +1,5 @@
 import {venues,requireVenue} from './venues.mjs';
+import {steakhouseConfirmation} from './steakhouse-confirmation.mjs';
 
 const host = 'https://kingscafe.com.au';
 const telephone = '0436 340 324';
@@ -58,12 +59,10 @@ function cafeMessage(kind) {
 }
 
 function steakhouseMessage(kind, service) {
-  if (!['lunch','dinner'].includes(service)) throw Error('Unknown steakhouse service.');
   const name=venues.steakhouse.name;
   const letter=service[0].toUpperCase()+service.slice(1);
   const subjects={
     received: 'We’ve received your '+service+' booking request',
-    confirmed: 'Your '+service+' table is confirmed',
     threeDays: 'Your '+service+' booking is in three days',
     oneDay: 'See you for '+service+' tomorrow',
     evening: 'Your table for '+service+' tomorrow',
@@ -86,7 +85,7 @@ export function renderBookingEmail(kind, booking) {
   const venueId=requireVenue(booking.venue ?? 'cafe');
   const venue=venues[venueId];
   const isCafe=venueId==='cafe';
-  const m=isCafe ? cafeMessage(kind) : steakhouseMessage(kind,booking.service);
+  if (!isCafe && !['lunch','dinner'].includes(booking.service)) throw Error('Unknown steakhouse service.');
   const date = new Date(booking.date + 'T' + booking.time + ':00+10:00');
   if (!Number.isFinite(date.getTime()) || !Number.isSafeInteger(booking.guests) || booking.guests < 1) {
     throw Error('Valid reservation details are required.');
@@ -97,6 +96,12 @@ export function renderBookingEmail(kind, booking) {
   const party = booking.guests + (booking.guests === 1 ? ' guest' : ' guests');
   const first = String(booking.name || '').trim().split(/\s+/)[0];
   const greeting = first ? 'Hi ' + first + ',' : 'Hello,';
+  if (venueId === 'steakhouse' && kind === 'confirmed') {
+    const shortDay = format({weekday:'long'}) + ', ' + format({day:'numeric', month:'long'});
+    const fullDay = shortDay + ' ' + format({year:'numeric'});
+    return steakhouseConfirmation({booking, venue, greeting, day:fullDay, shortDay, time, esc, telephone, phoneLink});
+  }
+  const m=isCafe ? cafeMessage(kind) : steakhouseMessage(kind,booking.service);
   const rows = [['Date',day],['Time',time + ' (Queensland)'],['Party',party],['Where',venue.address]];
   const details = rows.map(([label,value]) =>
     '<tr><th scope="row" style="width:24%;font:normal 14px/21px Arial,sans-serif;text-align:left;padding:9px 8px 9px 0;border-bottom:1px solid #d9d2c4;color:#514d45;vertical-align:top">' + label + '</th>' +
