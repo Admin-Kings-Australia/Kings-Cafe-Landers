@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {voiceConfig,voiceHandler} from './voice-http.mjs';
 import {staffPin} from './pin.mjs';
 import {requireVenue} from './venues.mjs';
 import {startMailer} from './mail-worker.mjs';
@@ -8,10 +9,12 @@ import {fileURLToPath} from 'node:url';
 import {createHash,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {openStore,today} from './store.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
-export function makeHandler({store,pin,origins=[],steakhouseOrigins=[],secure=true,trustProxy=false}) {
+export function makeHandler({store,pin,origins=[],steakhouseOrigins=[],secure=true,trustProxy=false,voice=null}) {
   if(typeof pin!=='string'||!/^\d{4}$/.test(pin)) throw Error('Configure a four-digit staff PIN.');
   const salt=randomBytes(16), passwordHash=scryptSync(pin,salt,32), rates=new Map();
   const hash=value=>createHash('sha256').update(pin+'|'+value).digest('hex');
+  const voiceRequest=voiceHandler(store,voice,trustProxy);
+  const current=()=>new Date(store.clock());
   const allowed=new Set(origins);
   const guestOrigins=new Set(steakhouseOrigins);
   function limited(req,kind,limit) {
@@ -22,10 +25,13 @@ export function makeHandler({store,pin,origins=[],steakhouseOrigins=[],secure=tr
     return entry.count>limit;
   }
   return async function handler(req,res) {
-    const url=new URL(req.url,'http://localhost'), origin=req.headers.origin;
+    const origin=req.headers.origin;
     const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
     function send(status,value,extra={}) {res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8',...extra});res.end(JSON.stringify(value));}
     try {
+      const url=new URL(req.url,'http://localhost');
+      if(url.pathname.startsWith('/api/voice/') || url.pathname.startsWith('/reservation-approval'))
+        return await voiceRequest(req,res,url,headers,send,limited);
       const steakBooking=url.pathname==='/api/venues/steakhouse/bookings';
       const steakAvailability=url.pathname==='/api/venues/steakhouse/availability';
       const publicSteakRoute=steakBooking || steakAvailability;
@@ -73,33 +79,39 @@ export function makeHandler({store,pin,origins=[],steakhouseOrigins=[],secure=tr
         return send(200,{ok:true},{'Set-Cookie':`kings_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secure?'; Secure':''}`});
       }
       if(req.method==='GET' && steakAvailability) {
-        return send(200,store.availability(url.searchParams.get('date'),Number(url.searchParams.get('guests') ?? 2)));
+        return send(200,store.availability(url.searchParams.get('date'),Number(url.searchParams.get('guests') ?? 2),current()));
       }
       if(req.method==='POST'&&(url.pathname==='/api/bookings' || steakBooking)) {
         if(limited(req,'book',30)) return send(429,{error:'Too many requests. Please call 0436 340 324.'});
-        const saved=store.create(await readBody(),req.headers['idempotency-key'],new Date(),steakBooking?'steakhouse':'cafe');
+        const saved=store.create(await readBody(),req.headers['idempotency-key'],current(),steakBooking?'steakhouse':'cafe');
         return send(saved.replayed?200:201,saved);
       }
       if(url.pathname.startsWith('/api/')) {
         if(!authenticated) return send(401,{error:'Please sign in.'});
         const venue=requireVenue(url.searchParams.get('venue') ?? 'cafe');
+        if(req.method==='PATCH' && /^\/api\/callbacks\/[A-Z0-9_-]{10}$/.test(url.pathname)) {
+          const body=await readBody();
+          if(!url.searchParams.has('venue') || body?.state!=='resolved' || Object.keys(body).length!==1)
+            return send(400,{error:'Invalid callback update.'});
+          return store.resolve(url.pathname.split('/').pop(),venue)?send(200,{state:'resolved'}):send(404,{error:'Not found.'});
+        }
         if(req.method==='GET' && url.pathname==='/api/bookings/received') {
           const params=url.searchParams;
           return send(200,store.received(params.get('from'),params.get('to'),Number(params.get('page') ?? 1),venue));
         }
         if(req.method==='GET' && url.pathname==='/api/bookings/calendar') {
-          return send(200,{calendar:store.calendar(url.searchParams.get('date') || today(),venue)});
+          return send(200,{calendar:store.calendar(url.searchParams.get('date') || today(current()),venue)});
         }
         if(req.method==='GET'&&url.pathname==='/api/bookings') {
-          const day=url.searchParams.get('date')||today();
-          const daily={today:today(),bookings:store.list(day,venue),traffic:venue==='cafe'?store.traffic(day):null};
+          const day=url.searchParams.get('date')||today(current());
+          const daily={today:today(current()),bookings:store.list(day,venue),...store.overview(venue),traffic:venue==='cafe'?store.traffic(day):null};
           // Keep open staff tabs from the previous release working while they refresh.
           if(url.searchParams.get('view')!=='daily') Object.assign(daily,{recent:store.recent(venue),calendar:store.calendar(day,venue)});
           return send(200,daily);
         }
         if(req.method==='GET'&&/^\/api\/customers\/[\w-]+$/.test(url.pathname)) return send(200,{bookings:store.history(url.pathname.split('/').pop())});
         if(req.method==='PATCH'&&/^\/api\/bookings\/[\w-]+$/.test(url.pathname)) {
-          const saved=store.update(url.pathname.split('/').pop(),await readBody(),venue);
+          const saved=store.update(url.pathname.split('/').pop(),await readBody(),venue,true);
           return send(saved?200:409,saved?{ok:true}:{error:'This booking changed on another device. Refresh and try again.'});
         }
         return send(404,{error:'Not found.'});
@@ -147,7 +159,15 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const steakhouse=process.env.STEAKHOUSE_SCHEDULE_FILE || existsSync(scheduleFile)
     ? JSON.parse(readFileSync(scheduleFile,'utf8')) : null;
   const steakhouseOrigins=['https://kingssteaksandseafood.com.au','https://www.kingssteaksandseafood.com.au',...(process.env.STEAKHOUSE_ORIGINS || '').split(',')].map(s=>s.trim()).filter(Boolean);
-  const store=openStore(path,{steakhouse});
-  startMailer(store);
-  http.createServer(makeHandler({store,pin:staffPin(dirname(path)),origins,steakhouseOrigins,secure:process.env.NODE_ENV==='production',trustProxy:process.env.TRUST_PROXY==='true'})).listen(Number(process.env.PORT||4174),process.env.HOST||'127.0.0.1',()=>console.log('KINGS bookings server ready on port '+(process.env.PORT||4174)));
+  const preview=process.env.IS_PULL_REQUEST==='true'||process.env.RENDER_SERVICE_TYPE==='preview';
+  const environment=preview?'staging':process.env.BOOK_ENVIRONMENT||(process.env.NODE_ENV==='production'?'production':'staging');
+  if(environment==='production' && process.env.NODE_ENV!=='production') throw Error('Production book unavailable');
+  let voice;
+  try { voice=voiceConfig(process.env,environment,dirname(path)); }
+  catch { console.error('Private reservations disabled. Check access configuration.'); voice=null; }
+  const cafe=JSON.parse(readFileSync(process.env.CAFE_SCHEDULE_FILE || resolve(here,'cafe-schedule.json'),'utf8'));
+  const store=openStore(path,{steakhouse,cafe,environment});
+  console.log('Reservation capacity ready',cafe.covers,cafe.durationMinutes,'voice access',voice?'configured':'off','voice mutations',voice?.writes?'enabled':'off');
+  startMailer(store,voice);
+  http.createServer(makeHandler({store,voice,pin:staffPin(dirname(path)),origins,steakhouseOrigins,secure:process.env.NODE_ENV==='production',trustProxy:process.env.TRUST_PROXY==='true'})).listen(Number(process.env.PORT||4174),process.env.HOST||'127.0.0.1',()=>console.log('KINGS bookings server ready on port '+(process.env.PORT||4174)));
 }

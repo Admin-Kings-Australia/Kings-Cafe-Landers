@@ -1,4 +1,7 @@
-import {reconcileReminders,queueBookingEmails} from './mail-schedule.mjs';
+import {reconcileReminders} from './mail-schedule.mjs';
+import {guardBook,migrateReservations,transaction} from './migration.mjs';
+import {reservationOperations,staffOverview} from './reservations.mjs';
+import {cafeSchedule} from './venues.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import {closeSync, mkdirSync, openSync, renameSync, rmSync} from 'node:fs';
 import {dirname, join} from 'node:path';
@@ -6,6 +9,12 @@ import { randomUUID, createHash } from 'node:crypto';
 import {addDays, checkSchedule, requireVenue, SittingError, steakhouseSlots, today, validDate, venues} from './venues.mjs';
 export {today,validDate};
 export const statuses = ['pending','confirmed','arrived','cancelled','no_show'];
+export function normalizePhone(value) {
+  let phone=value.trim().replace(/[ ()-]/g,'');
+  if(/^0[23748]\d{8}$/.test(phone)) phone='+61'+phone.slice(1);
+  if(!/^\+[1-9]\d{7,14}$/.test(phone)) throw Error('Please include a valid phone number and country code.');
+  return phone;
+}
 export function validate(input, now = new Date(), venue = 'cafe') {
   requireVenue(venue);
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Invalid booking.');
@@ -17,9 +26,7 @@ export function validate(input, now = new Date(), venue = 'cafe') {
   };
   const name=text('name',100), email=text('email',254).toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw Error('Please enter a valid email.');
-  let phone=text('phone',30).replace(/[ ()-]/g,'');
-  if(/^0[23748]\d{8}$/.test(phone)) phone='+61'+phone.slice(1);
-  if(!/^\+[1-9]\d{7,14}$/.test(phone)) throw Error('Please include a valid phone number and country code.');
+  const phone=normalizePhone(text('phone',30));
   const date=text('date',10), time=text('time',5);
   if(!validDate(date) || date < today(now) || date > today(new Date(now.getTime()+366*86400000))) throw Error('Choose a date within the next year.');
   if(venue==='cafe' && !/^(07|08|09|10|11):(00|30)$/.test(time)) throw Error('Choose a breakfast time from 7:00 to 11:30.');
@@ -38,8 +45,10 @@ export function validate(input, now = new Date(), venue = 'cafe') {
   }
   return {name,email,phone,date,time,guests,notes,attribution};
 }
-export function openStore(path, {steakhouse = null} = {}) {
-  const schedule = checkSchedule(steakhouse);
+export function openStore(path, {steakhouse=null,cafe=null,clock=Date.now,environment='production'}={}) {
+  guardBook(path,environment);
+  const policies={cafe:cafeSchedule(cafe),steakhouse:checkSchedule(steakhouse)};
+  const schedule=policies.steakhouse;
   const db=new DatabaseSync(path);
   // Snapshot the existing book on its persistent volume before adding venue columns.
   if(path!==':memory:' && db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='bookings'").get()
@@ -74,21 +83,22 @@ export function openStore(path, {steakhouse = null} = {}) {
     db.exec('CREATE INDEX IF NOT EXISTS venue_service_date ON bookings(venue,date,time); CREATE INDEX IF NOT EXISTS venue_received ON bookings(venue,created_at); COMMIT');
   } catch(error) { db.exec('ROLLBACK'); throw error; }
 
-  function sitting(date,time,guests,now) {
-    if (schedule && guests>schedule.maxGuests) throw new SittingError('Please call 0436 340 324 to arrange a group table.',422);
-    const slot=steakhouseSlots(db,schedule,date,guests,now).find(s=>s.time===time && s.available);
-    if (!slot) throw new SittingError('This sitting is unavailable. Please choose another time.');
-    return slot.service;
-  }
+  migrateReservations(db,path,environment);
+  const operations=reservationOperations(db,policies);
   function receipt(b,replayed) {
-    const result={id:b.id,status:b.status,replayed};
+    const result={id:b.id,reference:b.reference,status:b.status,replayed};
     if (b.venue==='cafe') return result;
-    return {...result,reference:b.id,date:b.date,time:b.time,guests:b.guests,service:b.service,venueName:venues[b.venue].name};
+    return {...result,date:b.date,time:b.time,guests:b.guests,service:b.service,venueName:venues[b.venue].name};
   }
-  const changes=reconcileReminders(db,new Date());
+  const changes=reconcileReminders(db,new Date(clock()));
   if(process.env.NODE_ENV==='production') console.log('Steakhouse reminders 24h/2h ready',changes);
   return {
-    db,
+    db,operations,environment,clock,
+    overview(venue) {return staffOverview(db,requireVenue(venue),policies[venue]);},
+    resolve(ticket,venue) {
+      return db.prepare('UPDATE callbacks SET resolved=coalesce(resolved,?) WHERE ticket=? AND venue=?')
+        .run(clock(),ticket,requireVenue(venue)).changes===1;
+    },
     countTraffic(event) {
       db.prepare(`INSERT INTO breakfast_traffic(day,event,total) VALUES(?,?,1)
         ON CONFLICT(day,event) DO UPDATE SET total=total+1`).run(today(),event);
@@ -125,29 +135,27 @@ export function openStore(path, {steakhouse = null} = {}) {
       const hash=createHash('sha256').update(JSON.stringify(input)).digest('hex');
       db.exec('BEGIN IMMEDIATE');
       try {
-        const previous=db.prepare('SELECT id,venue,service,date,time,guests,status,payload_hash FROM bookings WHERE request_key=?').get(key);
+        const previous=db.prepare('SELECT id,reference,venue,service,date,time,guests,status,payload_hash FROM bookings WHERE request_key=?').get(key);
         if(previous) {
           if(previous.venue!==venue || previous.payload_hash!==hash) throw new SittingError('This request key was already used. Start a new booking.');
           db.exec('COMMIT'); return receipt(previous,true);
         }
-        const b=validate(input,now,venue), id=randomUUID();
-        const service=venue==='cafe' ? 'breakfast' : sitting(b.date,b.time,b.guests,now);
-        db.prepare('INSERT OR IGNORE INTO customers VALUES(?,?,?)').run(randomUUID(),b.email,b.phone);
-        const customer=db.prepare('SELECT id FROM customers WHERE email=? AND phone=?').get(b.email,b.phone);
-        db.prepare(`INSERT INTO bookings(id,customer_id,name,date,time,guests,notes,status,attribution,created_at,request_key,payload_hash,venue,service) VALUES(?,?,?,?,?,?,?,'confirmed',?,?,?,?,?,?)`).run(id,customer.id,b.name,b.date,b.time,b.guests,b.notes,JSON.stringify(b.attribution),now.toISOString(),key,hash,venue,service);
-        queueBookingEmails(db,id,b,now,venue);
-        db.exec('COMMIT');return receipt({...b,id,venue,service,status:'confirmed'},false);
+        const saved=operations.insert(venue,validate(input,now,venue),now,key,hash,'Website');
+        db.exec('COMMIT');return receipt(saved,false);
       } catch(error) {db.exec('ROLLBACK');throw error;}
     },
     list(date,venue='cafe') {
       if(!validDate(date)) throw Error('Invalid date.');
-      return db.prepare(`SELECT b.venue,b.id,b.customer_id,b.name,c.email,c.phone,b.date,b.time,b.guests,b.notes,b.staff_notes,b.status,b.version,
+      return db.prepare(`SELECT b.reference,b.source,b.service,b.venue,b.id,b.customer_id,b.name,c.email,c.phone,b.date,b.time,b.guests,b.notes,b.staff_notes,b.status,b.version,
         (SELECT COUNT(*) FROM bookings h WHERE h.customer_id=b.customer_id) booking_count,
         (SELECT COUNT(*) FROM bookings h WHERE h.customer_id=b.customer_id AND h.status='arrived') visit_count
-        FROM bookings b JOIN customers c ON c.id=b.customer_id WHERE b.date=? AND b.venue=? ORDER BY b.time,b.created_at`).all(date,requireVenue(venue));
+        FROM bookings b JOIN customers c ON c.id=b.customer_id WHERE b.date=? AND b.venue=? ORDER BY b.time,b.created_at`).all(date,requireVenue(venue)).map(b=>({...b,
+          events:db.prepare('SELECT at,action,source,previous,current,version FROM booking_events WHERE booking_id=? ORDER BY version').all(b.id),
+          followup:db.prepare('SELECT ticket,resolved FROM callbacks WHERE booking_id=? ORDER BY created DESC').all(b.id)
+        }));
     },
     recent(venue='cafe') {
-      return db.prepare('SELECT id,venue,name,date,time,guests,status,created_at FROM bookings WHERE venue=? ORDER BY created_at DESC,rowid DESC LIMIT 30').all(requireVenue(venue));
+      return db.prepare('SELECT id,venue,source,reference,name,date,time,guests,status,created_at FROM bookings WHERE venue=? ORDER BY created_at DESC,rowid DESC LIMIT 30').all(requireVenue(venue));
     },
     received(from, to, page = 1, venue = 'cafe') {
       if ((from && !validDate(from)) || (to && !validDate(to)) || (from && to && from > to)) {
@@ -168,7 +176,7 @@ export function openStore(path, {steakhouse = null} = {}) {
       const pageSize = 50;
       const pages = Math.max(1, Math.ceil(total / pageSize));
       const currentPage = Math.min(page, pages);
-      const rows = db.prepare(`SELECT id,venue,name,date,time,guests,status,created_at,
+      const rows = db.prepare(`SELECT id,venue,source,reference,name,date,time,guests,status,created_at,
         date(created_at, '+10 hours') AS received_day,
         COUNT(*) OVER (PARTITION BY date(created_at, '+10 hours')) AS day_total
         FROM bookings ${where} ORDER BY created_at DESC,rowid DESC LIMIT ? OFFSET ?`)
@@ -179,24 +187,16 @@ export function openStore(path, {steakhouse = null} = {}) {
       if(!validDate(day)) throw Error('Invalid calendar date.');
       return db.prepare(`SELECT date,COUNT(*) total FROM bookings WHERE venue=? AND date>=? AND date<date(?, '+1 month') GROUP BY date ORDER BY date`).all(requireVenue(venue),day.slice(0,7)+'-01',day.slice(0,7)+'-01');
     },
-    history(id) {return db.prepare('SELECT id,venue,name,date,time,guests,status,notes FROM bookings WHERE customer_id=? ORDER BY date DESC,time DESC').all(id);},
-    update(id,{status,staff_notes,version},venue='cafe') {
+    history(id) {return db.prepare('SELECT id,venue,source,reference,name,date,time,guests,status,notes FROM bookings WHERE customer_id=? ORDER BY date DESC,time DESC').all(id);},
+    update(id,{status,staff_notes,version},venue='cafe',notify=false) {
       requireVenue(venue);
       if(!statuses.includes(status)||typeof staff_notes!=='string'||staff_notes.length>2000||!Number.isInteger(version)) throw Error('Invalid update.');
-      db.exec('BEGIN IMMEDIATE');
-      try {
-        const before=db.prepare('SELECT status,date,time,guests,version FROM bookings WHERE id=? AND venue=?').get(id,venue);
-        if (!before || before.version!==version) { db.exec('COMMIT'); return false; }
-        if (venue==='steakhouse' && ['cancelled','no_show'].includes(before.status) && !['cancelled','no_show'].includes(status)) {
-          sitting(before.date,before.time,before.guests,new Date());
-        }
-        const changed=db.prepare('UPDATE bookings SET status=?,staff_notes=?,version=version+1 WHERE id=? AND version=?').run(status,staff_notes.trim(),id,version).changes>0;
-        if(changed && status!==before.status) {
-          if(status==='confirmed') queueBookingEmails(db,id,before,new Date(),venue);
-          else db.prepare("UPDATE booking_mail SET state='skipped' WHERE booking_id=? AND state='waiting'").run(id);
-        }
-        db.exec('COMMIT');return changed;
-      } catch(error) {db.exec('ROLLBACK');throw error;}
+      return transaction(db,()=>{
+        const before=operations.get(id);
+        if(!before || before.venue!==venue || before.version!==version) return false;
+        operations.change(before,{...before,status,staff_notes:staff_notes.trim()},new Date(clock()),'Staff',notify);
+        return true;
+      });
     }
   };
 }

@@ -31,3 +31,4 @@
 .venue-switch button {min-height:44px; padding:8px 20px; border:0; border-radius:5px; color:var(--green); background:transparent}
 .venue-switch button[aria-pressed="true"] {background:var(--green); color:var(--paper)}
 .venue-switch button:active {opacity:.8}
+.team{margin:1rem 0;border-block-end:1px solid #d3c7b6;padding-bottom:.8rem;overflow-wrap:anywhere}.team summary{cursor:pointer;font-weight:650}.team p,.followup{line-height:1.65}.followup{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:1rem;padding:1rem 0;border-top:1px solid #d3c7b6}.followup a{color:inherit;text-decoration:underline}.followup button{padding:.7rem;border-radius:.4rem;background:#344734;color:white}

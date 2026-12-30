@@ -4,7 +4,9 @@
   "dinnerStart": 960,
   "lastSitting": 1230,
   "interval": 30,
-  "covers": 32,
+  "covers": 50,
+  "durationMinutes": 120,
+  "sharedCapacity": true,
   "maxGuests": 14,
   "horizon": 90
 }

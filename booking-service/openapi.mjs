@@ -1,0 +1,10 @@
+import { Validator } from '@seriousme/openapi-schema-validator';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { spec } from './voice-contract.mjs';
+const target = new URL('./reservations.openapi.json', import.meta.url);
+const expected = JSON.stringify(spec, null, 2) + '\n';
+if (process.argv.includes('--write')) writeFileSync(target, expected);
+if (readFileSync(target, 'utf8') !== expected) throw Error('Regenerate with npm run spec:build');
+const check = await new Validator().validate(spec);
+if (!check.valid) throw Error(JSON.stringify(check.errors));
+console.log('Validated OpenAPI ' + spec.openapi + ' with ' + Object.keys(spec.paths).length + ' operations.');

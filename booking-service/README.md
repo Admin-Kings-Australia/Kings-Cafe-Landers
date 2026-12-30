@@ -2,6 +2,8 @@
 
 A small Node.js service with SQLite storage and a responsive staff page. The café sends through Google Workspace. The steakhouse can use its own verified sender. Requires Node 22.13+ (tested on 22.23.1). Node 22 still labels its built-in SQLite module experimental.
 
+For the private phone API, isolated HTTPS rehearsal, owner decisions and recovery, see [Reservations handover](VOICE-HANDOVER.md). Voice access and phone writes default to off.
+
 ## Run locally
 
 From `booking-service/`:
@@ -80,13 +82,13 @@ Send JSON to `POST /api/bookings`, with `Content-Type: application/json` and `Id
 
 Successful response: `201 {"id":"...","status":"confirmed","replayed":false}`. An identical retry returns 200 and the existing ID/status. Do not show a successful submission or fire a conversion until a valid saved receipt returns. No customer details go in the thank-you URL. Attribution captures landing-time parameters only; no ad pixels, ad-platform uploads or marketing consent are introduced.
 
-Current rules mirror the existing form: a positive whole-number guest count, half-hour slots 07:00–11:30 Brisbane time, future times within the next 366 days. These are **request slots, not capacity/availability guarantees**. Breakfast service finishes at noon, followed by the lunch menu. All requests require staff confirmation. Notes limit is 1,000 characters; private staff notes 2,000. Local Australian numbers are normalized to +61; international numbers need a country code.
+Both booking forms auto-confirm after a successful save. Breakfast starts run from 07:00 through 11:30 Brisbane time in half-hour steps. The café keeps its 366-day horizon. The café and steakhouse share 50 seats, with a two-hour stay per booking and a 14-person steakhouse online party limit. Breakfast rules never authorise lunch. Guest requests allow 1,000 characters and private staff notes allow 2,000. Australian numbers normalise to +61. Include country codes for international numbers.
 
 ## Staff use
 
 1. Sign in and check today’s list. Change the date for future or past bookings.
 2. Tap Call, or open Details for email, guest requests and booking history.
-3. Set Confirmed after contacting the guest. Set Arrived when they attend. Cancellation/no-show removes them from active totals.
+3. Check any legacy pending requests with the guest before confirming. Set Arrived when they attend. Cancellation/no-show removes them from active totals.
 4. Add staff notes and save. If another device changed the booking, close Details, refresh and reopen before editing again.
 
 History matches the exact normalized email + phone pair. A changed phone or email creates a separate customer record; no fuzzy merging. Booking count includes cancellations; attended count includes only Arrived. Campaign information remains in the database for the later reporting project. Staff sign-in uses a shared café password in stage one; individual accounts and per-person audit trails are not included. To revoke all sessions when rotating the password, stop the service and delete records from the `sessions` table before restart (or let sessions expire within 12 hours).
@@ -95,21 +97,21 @@ History matches the exact normalized email + phone pair. A changed phone or emai
 
 Back up the SQLite database daily using SQLite’s online backup API or a volume snapshot that is consistent with SQLite WAL, and store backups privately outside the runtime disk. Copying only the `.sqlite` file while the service is running can miss WAL writes. A simple maintenance backup is: stop the service, copy the entire `/data` directory, restart. Test restoring a backup to a separate instance before going live. Never commit database files or real booking fixtures.
 
-Choose a retention period and restricted backup access with the owner before accepting customer data. There is no automated deletion schedule or export UI in this stage. Remove test bookings from the production database before launch; do not delete a database that already holds real bookings.
+Choose a retention period and restricted backup access with the owner before accepting customer data. There is no automated deletion schedule or export UI in this stage. Use an isolated staging database for all rehearsals.
 
 ## Launch checklist
 
 - Host and domain selected; persistent disk mounted and backup/restore tested.
 - HTTPS, strong staff password and origin allowlist configured; confirm staff can sign in on phones/tablet.
-- Confirm 07:00–11:30 request times and 12-guest maximum; review customer privacy wording and retention.
+- Confirm current closure dates, then review customer privacy wording and retention.
 - Submit a test via the real landing page; verify one saved booking, Brisbane date, notes and campaign tags.
 - Retry an identical request; verify no duplicate. Confirm another device sees it within 30 seconds.
 - Test call/email links, status changes, refresh, login expiry, midnight rollover and outage recovery.
-- Remove test records and distribute the staff URL/password privately.
+- Keep the staff sign-in separate from machine credentials.
 
 ## Verification
 
-`npm test`: 14 passing checks. Landing-page `npm run build`: passed. UI script syntax check: passed. Tests invoke the actual HTTP handler using streams, without opening a listening socket. Browser/device QA and deployed end-to-end/Docker checks remain unverified because this environment denied local listening (`EPERM`). No live deployment or customer messaging was performed.
+Run `npm test`, `npm run spec:check` and `npm run rehearse`. The latter uses loopback HTTPS with disposable SQLite files and fake mail. See the handover for the remaining staging and device checks.
 
 ## Prepared Render deployment
 

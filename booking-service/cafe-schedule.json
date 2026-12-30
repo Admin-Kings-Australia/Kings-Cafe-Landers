@@ -1,0 +1,9 @@
+{
+  "weekdays": [0, 1, 2, 3, 4, 5, 6],
+  "closedDates": [],
+  "covers": 50,
+  "durationMinutes": 120,
+  "sharedCapacity": true,
+  "maxGuests": 50,
+  "horizon": 366
+}

@@ -1,0 +1,48 @@
+body {
+  margin: 0;
+  background: #f6f2e9;
+  color: #292b22;
+  font:
+    1rem/1.6 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 32rem;
+  margin: 6vh auto;
+  padding: 2rem;
+}
+header {
+  color: #75462b;
+  letter-spacing: 0.14em;
+  font-weight: bold;
+}
+h1 {
+  font:
+    2.2rem/1.15 Georgia,
+    serif;
+}
+#review {
+  padding: 1.2rem;
+  background: white;
+  border-top: 3px solid #914321;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+button {
+  font: inherit;
+  font-weight: 600;
+  border: 2px solid #57341e;
+  border-radius: 6px;
+  background: #57341e;
+  color: white;
+  padding: 0.65rem 1.35rem;
+  margin: 0.5rem 0.5rem 0.5rem 0;
+}
+button + button {
+  background: none;
+  color: #57341e;
+}
+button:focus-visible {
+  outline: 3px solid #16768e;
+  outline-offset: 3px;
+}

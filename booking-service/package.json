@@ -1,1 +1,25 @@
-{"name":"kings-cafe-bookings","private":true,"type":"module","engines":{"node":">=22.13"},"scripts":{"start":"node server.mjs","test":"node --test tests/*.test.mjs"},"dependencies":{"nodemailer":"^10.6.4"}}
+{
+  "name": "kings-cafe-bookings",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "spec:build": "node openapi.mjs --write",
+    "spec:check": "node openapi.mjs",
+    "rehearse": "node --test tests/voice*.test.mjs",
+    "preview:voice": "node tests/preview.mjs"
+  },
+  "dependencies": {
+    "ajv": "^8.21.0",
+    "ajv-formats": "^3.0.1",
+    "libphonenumber-js": "^1.13.19",
+    "nodemailer": "^10.6.4"
+  },
+  "devDependencies": {
+    "@seriousme/openapi-schema-validator": "^2.12.0"
+  }
+}

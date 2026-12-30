@@ -58,7 +58,7 @@ function changeVenue(next, manual) {
   url.searchParams.set('date',$('date').value); url.hash='';
   history.replaceState(null,'',url);
   $('details').close(); bookings=[]; receivedPage=1;
-  for(const id of ['traffic','calendar','received-list','range-caption','detail-content']) $(id).replaceChildren();
+  for(const id of ['traffic','callbacks','exceptions','policy','calendar','received-list','range-caption','detail-content']) $(id).replaceChildren();
   for(const id of ['total','guests','pending','arrived','received-total']) $(id).textContent='—';
   $('list').textContent='Loading bookings…'; $('pages').hidden=true;
   venueHeading();
@@ -72,7 +72,7 @@ $('open-menu').onclick=()=>{venueHeading();menu.showModal();};
 $('close-menu').onclick=()=>menu.close();
 menu.addEventListener('click',e=>{if(e.target!==menu)return;const r=menu.getBoundingClientRect();if(e.clientX<r.left||e.clientY>r.bottom)menu.close();});
 function message(text){$('message').textContent=text;}
-function signIn(){loggedIn=false;sequence++;bookings=[];$('received-list').replaceChildren();$('received-total').textContent='—';menu.close();$('calendar').replaceChildren();$('list').replaceChildren();$('detail-content').replaceChildren();$('details').close();$('workspace').hidden=true;$('open-menu').hidden=true;$('login').hidden=false;}
+function signIn(){for(const id of ['callbacks','exceptions','policy']) $(id).replaceChildren();loggedIn=false;sequence++;bookings=[];$('received-list').replaceChildren();$('received-total').textContent='—';menu.close();$('calendar').replaceChildren();$('list').replaceChildren();$('detail-content').replaceChildren();$('details').close();$('workspace').hidden=true;$('open-menu').hidden=true;$('login').hidden=false;}
 async function api(path,options={}) {
   const r=await fetch(path,{...options,headers:{'Content-Type':'application/json',...options.headers}});
   const value=await r.json();
@@ -86,8 +86,8 @@ function render(){
   $('pending').textContent=bookings.filter(b=>b.status==='pending').length;$('arrived').textContent=bookings.filter(b=>b.status==='arrived').length;
   $('day-label').textContent=new Intl.DateTimeFormat('en-AU',{weekday:'long',day:'numeric',month:'long',timeZone:'Australia/Brisbane'}).format(new Date($('date').value+'T12:00:00+10:00'));
   const search=$('search').value.toLowerCase();
-  const shown=bookings.filter(b=>($('filter').value==='all'||b.status===$('filter').value)&&[b.name,b.email,b.phone].some(x=>x.toLowerCase().includes(search)));
-  $('list').innerHTML=shown.length?shown.map(b=>`<article id="booking-${escape(b.id)}" class="booking ${b.status}"><time>${escape(b.time)}</time><div class="guest"><h3>${escape(b.name)}</h3><small>${venueNames[b.venue]} · ${b.booking_count} booking${b.booking_count===1?'':'s'} on record · ${b.visit_count} attended</small>${b.notes?`<p>${escape(b.notes)}</p>`:''}</div><div class="party"><strong>${b.guests}</strong><small>${b.guests===1?'guest':'guests'}</small></div><span class="badge">${labels[b.status]}</span><div class="actions"><a href="tel:${escape(b.phone)}" aria-label="Call ${escape(b.name)}">Call ↗</a><button data-id="${b.id}">Details</button></div></article>`).join(''):`<div class="empty"><h3>${bookings.length?'No matching bookings.':'A fresh page in the book.'}</h3><p>${bookings.length?'Try another search or status.':'No bookings for this date yet. New requests will appear here automatically.'}</p></div>`;
+  const shown=bookings.filter(b=>($('filter').value==='all'||b.status===$('filter').value)&&[b.name,b.email,b.phone,b.reference].some(x=>x.toLowerCase().includes(search)));
+  $('list').innerHTML=shown.length?shown.map(b=>`<article id="booking-${escape(b.id)}" class="booking ${b.status}"><time>${escape(b.time)}</time><div class="guest"><h3>${escape(b.name)}</h3><small>${escape(b.reference)} · ${escape(b.source)} · ${venueNames[b.venue]} · ${b.booking_count} booking${b.booking_count===1?'':'s'} on record · ${b.visit_count} attended</small>${b.notes?`<p>${escape(b.notes)}</p>`:''}</div><div class="party"><strong>${b.guests}</strong><small>${b.guests===1?'guest':'guests'}</small></div><span class="badge">${labels[b.status]}</span><div class="actions"><a href="tel:${escape(b.phone)}" aria-label="Call ${escape(b.name)}">Call ↗</a><button data-id="${b.id}">Details</button></div></article>`).join(''):`<div class="empty"><h3>${bookings.length?'No matching bookings.':'A fresh page in the book.'}</h3><p>${bookings.length?'Try another search or status.':'No bookings for this date yet. New requests will appear here automatically.'}</p></div>`;
 }
 async function refresh(){
   const nextShift=currentShift();
@@ -113,7 +113,7 @@ async function refresh(){
     if(view==='daily'){
       $('traffic').hidden=venue!=='cafe';
       $('traffic').textContent=result.traffic?'Breakfast campaign on '+date+' · '+result.traffic.page_view+' page views · '+result.traffic.booking_open+' booking form opens':'';
-      bookings=result.bookings;render();
+      bookings=result.bookings;render();renderOverview(result);
       if(!loggedIn && location.hash.startsWith('#booking-')) requestAnimationFrame(()=>$(location.hash.slice(1))?.scrollIntoView({block:'center'}));
     } else if(view==='calendar') renderCalendar(result.calendar);
     else renderReceived(result,range);
@@ -131,7 +131,7 @@ $('search').oninput=render;$('filter').onchange=render;
 $('close-details').onclick=()=>$('details').close();
 $('list').onclick=async e=>{
   const id=e.target.closest('button[data-id]')?.dataset.id, b=bookings.find(x=>x.id===id);if(!b)return;
-  $('detail-content').innerHTML=`<h2 id="detail-title">${escape(b.name)}</h2><p><strong>${venueNames[b.venue]}</strong> · ${escape(b.date)} · ${escape(b.time)} · ${b.guests} guests</p><div class="contact-links"><a href="tel:${escape(b.phone)}">Call ${escape(b.phone)}</a><a href="mailto:${escape(b.email)}">${escape(b.email)}</a></div><p class="eyebrow">GUEST’S NOTE</p><p class="guest-note">${escape(b.notes||'No special requests.')}</p><form class="edit-form" id="edit-form"><label>Booking status<select name="status">${Object.entries(labels).map(([key,label])=>`<option value="${key}" ${key===b.status?'selected':''}>${label}</option>`).join('')}</select></label><label>Staff notes<textarea name="staff_notes" maxlength="2000" placeholder="Called to confirm, high chair needed…">${escape(b.staff_notes)}</textarea></label><button class="primary">Save ${venueNames[b.venue]} changes</button><p id="save-message" role="status"></p></form><h3>Booking history</h3><p id="guest-venues"></p><p class="footnote">Matched by both email and phone. Bookings are separate from attended visits.</p><div id="history">Loading history…</div>`;
+  $('detail-content').innerHTML=`<h2 id="detail-title">${escape(b.name)}</h2><p><strong>${venueNames[b.venue]}</strong> · ${escape(b.date)} · ${escape(b.time)} · ${b.guests} guests</p><div class="contact-links"><a href="tel:${escape(b.phone)}">Call ${escape(b.phone)}</a><a href="mailto:${escape(b.email)}">${escape(b.email)}</a></div><p class="eyebrow">GUEST’S NOTE</p><p class="guest-note">${escape(b.notes||'No special requests.')}</p><form class="edit-form" id="edit-form"><label>Booking status<select name="status">${Object.entries(labels).map(([key,label])=>`<option value="${key}" ${key===b.status?'selected':''}>${label}</option>`).join('')}</select></label><label>Staff notes<textarea name="staff_notes" maxlength="2000" placeholder="Called to confirm, high chair needed…">${escape(b.staff_notes)}</textarea></label><button class="primary">Save ${venueNames[b.venue]} changes</button><p id="save-message" role="status"></p></form>${changes(b)}<h3>Booking history</h3><p id="guest-venues"></p><p class="footnote">Matched by both email and phone. Bookings are separate from attended visits.</p><div id="history">Loading history…</div>`;
   $('details').showModal();
   $('edit-form').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;const button=form.querySelector('button');button.disabled=true;try{await api('/api/bookings/'+b.id+'?venue='+b.venue,{method:'PATCH',body:JSON.stringify({status:form.status.value,staff_notes:form.staff_notes.value,version:b.version})});$('details').close();await refresh();}catch(error){if($('save-message'))$('save-message').textContent=error.message;}finally{button.disabled=false}};
   const historyList=$('history'), tags=$('guest-venues');
@@ -171,7 +171,7 @@ function renderReceived(result,range) {
       rows.push('<div class="received-day"><h3>'+label+dayText(previousDay)+'</h3><strong>'+b.day_total+(b.day_total===1?' booking':' bookings')+'</strong></div>');
     }
     const time=localClock.format(new Date(b.created_at));
-    rows.push(`<a class="received-row" href="${dailyLink(b.date)}#booking-${encodeURIComponent(b.id)}"><time datetime="${escape(b.created_at)}">Received ${time}</time><div><strong>${escape(b.name)}</strong><small>${venueNames[b.venue]} · Table for ${b.guests} · ${dayText(b.date)} · ${escape(b.time)}</small></div><span class="badge">${labels[b.status]}</span></a>`);
+    rows.push(`<a class="received-row" href="${dailyLink(b.date)}#booking-${encodeURIComponent(b.id)}"><time datetime="${escape(b.created_at)}">Received ${time}</time><div><strong>${escape(b.name)}</strong><small>${escape(b.reference)} · ${escape(b.source)} · ${venueNames[b.venue]} · Table for ${b.guests} · ${dayText(b.date)} · ${escape(b.time)}</small></div><span class="badge">${labels[b.status]}</span></a>`);
   }
   $('received-list').innerHTML=rows.join('')||'<p class="empty">No bookings received in this period.</p>';
   receivedPage=result.page;
@@ -220,3 +220,42 @@ scheduleShiftChange();
 setInterval(tick,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
 refresh();
+
+function stamp(ms){
+  return new Date(ms).toLocaleString('en-AU',{timeZone:'Australia/Brisbane',dateStyle:'medium',timeStyle:'short'});
+}
+function changes(b){
+  const sitting=raw=>{
+    const x=JSON.parse(raw);
+    return escape([x.date,x.time,x.service,x.guests+' guests',labels[x.status]].join(' · '));
+  };
+  return '<h3>Reservation changes</h3><p>'+escape(b.reference)+' · '+escape(b.source)+'</p>'+
+    b.events.map(e=>'<p><strong>'+escape(e.source)+' · '+escape(e.action)+'</strong> · '+stamp(e.at)+'<br>'+
+      (e.previous?sitting(e.previous)+' → ':'')+sitting(e.current)+'</p>').join('')+
+    b.followup.map(t=>'<p>Callback '+escape(t.ticket)+' · '+(t.resolved?'Resolved':'Open')+'</p>').join('');
+}
+function renderOverview({tasks,exceptions,policy}) {
+  $('queue-title').textContent='Staff follow-up · '+tasks.filter(t=>!t.resolved).length+' open · '+exceptions.length+' mail alerts';
+  $('callbacks').innerHTML=tasks.map(t=>`<div class="followup"><div><strong>${escape(t.ticket)} · ${escape(t.reason.replaceAll('_',' '))}</strong>
+    <br>${stamp(t.created)} · <a href="tel:${escape(t.phone)}">${escape(t.phone)}</a>
+    <br>${escape([t.reference,t.date,t.time,t.guests && t.guests+' guests'].filter(Boolean).join(' · '))}</div>
+    ${t.resolved?'Resolved '+stamp(t.resolved):'<button data-ticket="'+escape(t.ticket)+'">Mark resolved</button>'}</div>`).join('')||'<p>No callback requests.</p>';
+  $('exceptions').innerHTML=exceptions.map(e=>'<p>Check provider · '+escape(e.reference||'Private review')+' · '+escape(e.kind)+' · '+escape(e.state)+' · '+stamp(e.due)+'</p>').join('');
+  const time=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  $('policy').textContent=policy ? [
+    (venue==='cafe'?'07:00':'13:00')+'–'+time(policy.lastSitting)+' every '+policy.interval+' minutes',
+    policy.weekdays.map(i=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i]).join(', '),
+    policy.covers+(policy.durationMinutes?' guests at once · '+policy.durationMinutes+' minutes per booking'+(policy.sharedCapacity?' · shared across both venues':''):' covers per start'),policy.maxGuests+' per party',policy.horizon+' days ahead',
+    (policy.leadMinutes||0)+' minutes lead time','Closed dates '+(policy.closedDates.join(', ')||'none'),
+    'Blocked times '+(policy.blocks?.map(b=>b.date+' '+b.time).join(', ')||'none')
+  ].join(' · ') : venue==='cafe'?'Breakfast 07:00–11:30. Phone capacity checks need staff until breakfast limits are approved.':'Sittings unavailable.';
+}
+$('callbacks').onclick=async event=>{
+  const button=event.target.closest('[data-ticket]');
+  if(!button)return;
+  button.disabled=true;
+  try {
+    await api('/api/callbacks/'+button.dataset.ticket+'?venue='+venue,{method:'PATCH',body:JSON.stringify({state:'resolved'})});
+    await refresh();
+  } catch(error){message(error.message);button.disabled=false;}
+};

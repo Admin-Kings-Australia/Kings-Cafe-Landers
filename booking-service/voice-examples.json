@@ -1,0 +1,848 @@
+[
+  {
+    "operationId": "check_availability",
+    "turn": 1,
+    "request": {
+      "venue": "steakhouse",
+      "date": "2027-01-09",
+      "time": "18:30",
+      "guests": 4
+    },
+    "http": 200,
+    "response": {
+      "sentence": "These times are available now.",
+      "next_step": "choose_slot",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000001",
+      "venue": "steakhouse",
+      "result": "available",
+      "slots": [
+        {
+          "venue": "steakhouse",
+          "service": "dinner",
+          "date": "2027-01-09",
+          "time": "18:30",
+          "guests": 4,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "6:30 pm",
+          "slot_id": "slot_id_000000000000000000000002",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        }
+      ],
+      "alternatives": [
+        {
+          "venue": "steakhouse",
+          "service": "dinner",
+          "date": "2027-01-09",
+          "time": "18:00",
+          "guests": 4,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "6:00 pm",
+          "slot_id": "slot_id_000000000000000000000003",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        },
+        {
+          "venue": "steakhouse",
+          "service": "dinner",
+          "date": "2027-01-09",
+          "time": "19:00",
+          "guests": 4,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "7:00 pm",
+          "slot_id": "slot_id_000000000000000000000004",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        },
+        {
+          "venue": "steakhouse",
+          "service": "dinner",
+          "date": "2027-01-09",
+          "time": "17:30",
+          "guests": 4,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "5:30 pm",
+          "slot_id": "slot_id_000000000000000000000005",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "operationId": "prepare_booking",
+    "turn": 1,
+    "request": {
+      "venue": "steakhouse",
+      "name": "Alex Example",
+      "phone": "0491570006",
+      "email": "alex@example.invalid",
+      "guests": 4,
+      "slot_id": "slot_id_000000000000000000000002",
+      "permission": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Please check the proposal and approve it privately before we proceed.",
+      "next_step": "await_explicit_confirmation",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000006",
+      "venue": "steakhouse",
+      "result": "prepared",
+      "action_id": "action_id_0000000000000000000007",
+      "action": "create",
+      "state": "prepared",
+      "expires_at": "2027-01-01T20:05:00.000Z",
+      "readback": "KINGS Steaks & Seafood dinner on Saturday 9 January 2027 at 6:30 pm for 4. Shall I book this table?",
+      "after": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "18:30",
+        "guests": 4,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "6:30 pm"
+      }
+    }
+  },
+  {
+    "operationId": "commit_booking_action",
+    "turn": 1,
+    "request": {
+      "venue": "steakhouse",
+      "action_id": "action_id_0000000000000000000007",
+      "caller_confirmed": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Please review the exact proposal privately and confirm it on the call.",
+      "next_step": "await_explicit_confirmation",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000008",
+      "venue": "steakhouse",
+      "result": "approval_required",
+      "action_id": "action_id_0000000000000000000007",
+      "action": "create",
+      "state": "prepared"
+    }
+  },
+  {
+    "operationId": "commit_booking_action",
+    "turn": 2,
+    "request": {
+      "venue": "steakhouse",
+      "action_id": "action_id_0000000000000000000007",
+      "caller_confirmed": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Your table is confirmed.",
+      "next_step": "read_saved_details",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000009",
+      "venue": "steakhouse",
+      "result": "confirmed",
+      "action_id": "action_id_0000000000000000000007",
+      "action": "create",
+      "state": "committed",
+      "replayed": false,
+      "current_changed": false,
+      "booking": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "18:30",
+        "guests": 4,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "6:30 pm",
+        "reference": "K7M42PX2",
+        "version": 1,
+        "status": "confirmed"
+      },
+      "notification": {
+        "kind": "confirmed",
+        "state": "queued"
+      }
+    }
+  },
+  {
+    "operationId": "get_booking_action_status",
+    "turn": 2,
+    "request": {
+      "venue": "steakhouse",
+      "action_id": "action_id_0000000000000000000007"
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Your table is confirmed.",
+      "next_step": "read_saved_details",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000010",
+      "venue": "steakhouse",
+      "result": "confirmed",
+      "action_id": "action_id_0000000000000000000007",
+      "action": "create",
+      "state": "committed",
+      "replayed": true,
+      "current_changed": false,
+      "booking": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "18:30",
+        "guests": 4,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "6:30 pm",
+        "reference": "K7M42PX2",
+        "version": 1,
+        "status": "confirmed"
+      },
+      "notification": {
+        "kind": "confirmed",
+        "state": "queued"
+      }
+    }
+  },
+  {
+    "operationId": "start_booking_lookup",
+    "turn": 2,
+    "request": {
+      "venue": "steakhouse",
+      "reference": "K7M42PX2",
+      "purpose": "check",
+      "permission": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "If the details match, please check your email and approve privately.",
+      "next_step": "wait_for_guest",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000011",
+      "venue": "steakhouse",
+      "result": "verification_pending",
+      "lookup_id": "lookup_id_0000000000000000000012"
+    }
+  },
+  {
+    "operationId": "get_booking",
+    "turn": 3,
+    "request": {
+      "venue": "steakhouse",
+      "lookup_id": "lookup_id_0000000000000000000012"
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Your booking details are available.",
+      "next_step": "read_booking",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000013",
+      "venue": "steakhouse",
+      "result": "verified",
+      "booking": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "18:30",
+        "guests": 4,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "6:30 pm",
+        "reference": "K7M42PX2",
+        "version": 1,
+        "status": "confirmed"
+      },
+      "booking_handle": "booking_handle_00000000000000014",
+      "allowed_actions": [
+        "check"
+      ],
+      "expires_at": "2027-01-01T20:10:00.000Z"
+    }
+  },
+  {
+    "operationId": "start_booking_lookup",
+    "turn": 3,
+    "request": {
+      "venue": "steakhouse",
+      "reference": "K7M42PX2",
+      "purpose": "change",
+      "permission": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "If the details match, please check your email and approve privately.",
+      "next_step": "wait_for_guest",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000015",
+      "venue": "steakhouse",
+      "result": "verification_pending",
+      "lookup_id": "lookup_id_0000000000000000000016"
+    }
+  },
+  {
+    "operationId": "get_booking",
+    "turn": 4,
+    "request": {
+      "venue": "steakhouse",
+      "lookup_id": "lookup_id_0000000000000000000016"
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Your booking details are available.",
+      "next_step": "read_booking",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000017",
+      "venue": "steakhouse",
+      "result": "verified",
+      "booking": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "18:30",
+        "guests": 4,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "6:30 pm",
+        "reference": "K7M42PX2",
+        "version": 1,
+        "status": "confirmed"
+      },
+      "booking_handle": "booking_handle_00000000000000018",
+      "allowed_actions": [
+        "check",
+        "change"
+      ],
+      "expires_at": "2027-01-01T20:10:00.000Z"
+    }
+  },
+  {
+    "operationId": "check_availability",
+    "turn": 4,
+    "request": {
+      "venue": "steakhouse",
+      "date": "2027-01-09",
+      "time": "19:00",
+      "guests": 6,
+      "booking_handle": "booking_handle_00000000000000018",
+      "expected_version": 1
+    },
+    "http": 200,
+    "response": {
+      "sentence": "These times are available now.",
+      "next_step": "choose_slot",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000019",
+      "venue": "steakhouse",
+      "result": "available",
+      "slots": [
+        {
+          "venue": "steakhouse",
+          "service": "dinner",
+          "date": "2027-01-09",
+          "time": "19:00",
+          "guests": 6,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "7:00 pm",
+          "slot_id": "slot_id_000000000000000000000020",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        }
+      ],
+      "alternatives": [
+        {
+          "venue": "steakhouse",
+          "service": "dinner",
+          "date": "2027-01-09",
+          "time": "18:30",
+          "guests": 6,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "6:30 pm",
+          "slot_id": "slot_id_000000000000000000000021",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        },
+        {
+          "venue": "steakhouse",
+          "service": "dinner",
+          "date": "2027-01-09",
+          "time": "19:30",
+          "guests": 6,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "7:30 pm",
+          "slot_id": "slot_id_000000000000000000000022",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        },
+        {
+          "venue": "steakhouse",
+          "service": "dinner",
+          "date": "2027-01-09",
+          "time": "18:00",
+          "guests": 6,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "6:00 pm",
+          "slot_id": "slot_id_000000000000000000000023",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "operationId": "prepare_booking_change",
+    "turn": 4,
+    "request": {
+      "venue": "steakhouse",
+      "booking_handle": "booking_handle_00000000000000018",
+      "expected_version": 1,
+      "guests": 6,
+      "slot_id": "slot_id_000000000000000000000020"
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Please check the proposal and approve it privately before we proceed.",
+      "next_step": "await_explicit_confirmation",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000024",
+      "venue": "steakhouse",
+      "result": "prepared",
+      "action_id": "action_id_0000000000000000000025",
+      "action": "change",
+      "state": "prepared",
+      "expires_at": "2027-01-01T20:05:00.000Z",
+      "readback": "Your current table is KINGS Steaks & Seafood dinner on Saturday 9 January 2027 at 6:30 pm for 4. The proposed table is KINGS Steaks & Seafood dinner on Saturday 9 January 2027 at 7:00 pm for 6. Shall I make this change?",
+      "before": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "18:30",
+        "guests": 4,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "6:30 pm",
+        "reference": "K7M42PX2",
+        "version": 1,
+        "status": "confirmed"
+      },
+      "after": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "19:00",
+        "guests": 6,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "7:00 pm"
+      }
+    }
+  },
+  {
+    "operationId": "commit_booking_action",
+    "turn": 5,
+    "request": {
+      "venue": "steakhouse",
+      "action_id": "action_id_0000000000000000000025",
+      "caller_confirmed": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Your booking has been changed.",
+      "next_step": "read_saved_details",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000026",
+      "venue": "steakhouse",
+      "result": "changed",
+      "action_id": "action_id_0000000000000000000025",
+      "action": "change",
+      "state": "committed",
+      "replayed": false,
+      "current_changed": false,
+      "booking": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "19:00",
+        "guests": 6,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "7:00 pm",
+        "reference": "K7M42PX2",
+        "version": 2,
+        "status": "confirmed"
+      },
+      "notification": {
+        "kind": "change_receipt",
+        "state": "queued"
+      }
+    }
+  },
+  {
+    "operationId": "start_booking_lookup",
+    "turn": 5,
+    "request": {
+      "venue": "steakhouse",
+      "reference": "K7M42PX2",
+      "purpose": "resend",
+      "permission": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "If the details match, please check your email and approve privately.",
+      "next_step": "wait_for_guest",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000027",
+      "venue": "steakhouse",
+      "result": "verification_pending",
+      "lookup_id": "lookup_id_0000000000000000000028"
+    }
+  },
+  {
+    "operationId": "get_booking",
+    "turn": 6,
+    "request": {
+      "venue": "steakhouse",
+      "lookup_id": "lookup_id_0000000000000000000028"
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Your booking details are available.",
+      "next_step": "read_booking",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000029",
+      "venue": "steakhouse",
+      "result": "verified",
+      "booking": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "19:00",
+        "guests": 6,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "7:00 pm",
+        "reference": "K7M42PX2",
+        "version": 2,
+        "status": "confirmed"
+      },
+      "booking_handle": "booking_handle_00000000000000030",
+      "allowed_actions": [
+        "check",
+        "resend"
+      ],
+      "expires_at": "2027-01-01T20:10:00.000Z"
+    }
+  },
+  {
+    "operationId": "resend_booking_confirmation",
+    "turn": 6,
+    "request": {
+      "venue": "steakhouse",
+      "booking_handle": "booking_handle_00000000000000030",
+      "expected_version": 2,
+      "requested": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "The confirmation was queued for the address on file.",
+      "next_step": "read_notification",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000031",
+      "venue": "steakhouse",
+      "result": "resend_queued",
+      "notification": {
+        "kind": "resend",
+        "state": "queued"
+      }
+    }
+  },
+  {
+    "operationId": "start_booking_lookup",
+    "turn": 6,
+    "request": {
+      "venue": "steakhouse",
+      "reference": "K7M42PX2",
+      "purpose": "cancel",
+      "permission": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "If the details match, please check your email and approve privately.",
+      "next_step": "wait_for_guest",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000032",
+      "venue": "steakhouse",
+      "result": "verification_pending",
+      "lookup_id": "lookup_id_0000000000000000000033"
+    }
+  },
+  {
+    "operationId": "get_booking",
+    "turn": 7,
+    "request": {
+      "venue": "steakhouse",
+      "lookup_id": "lookup_id_0000000000000000000033"
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Your booking details are available.",
+      "next_step": "read_booking",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000034",
+      "venue": "steakhouse",
+      "result": "verified",
+      "booking": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "19:00",
+        "guests": 6,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "7:00 pm",
+        "reference": "K7M42PX2",
+        "version": 2,
+        "status": "confirmed"
+      },
+      "booking_handle": "booking_handle_00000000000000035",
+      "allowed_actions": [
+        "check",
+        "cancel"
+      ],
+      "expires_at": "2027-01-01T20:10:00.000Z"
+    }
+  },
+  {
+    "operationId": "prepare_booking_cancellation",
+    "turn": 7,
+    "request": {
+      "venue": "steakhouse",
+      "booking_handle": "booking_handle_00000000000000035",
+      "expected_version": 2
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Please check the proposal and approve it privately before we proceed.",
+      "next_step": "await_explicit_confirmation",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000036",
+      "venue": "steakhouse",
+      "result": "prepared",
+      "action_id": "action_id_0000000000000000000037",
+      "action": "cancel",
+      "state": "prepared",
+      "expires_at": "2027-01-01T20:05:00.000Z",
+      "readback": "KINGS Steaks & Seafood dinner on Saturday 9 January 2027 at 7:00 pm for 6. Shall I cancel this booking?",
+      "before": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "19:00",
+        "guests": 6,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "7:00 pm",
+        "reference": "K7M42PX2",
+        "version": 2,
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "operationId": "commit_booking_action",
+    "turn": 8,
+    "request": {
+      "venue": "steakhouse",
+      "action_id": "action_id_0000000000000000000037",
+      "caller_confirmed": true
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Your booking is cancelled.",
+      "next_step": "read_saved_details",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000038",
+      "venue": "steakhouse",
+      "result": "cancelled",
+      "action_id": "action_id_0000000000000000000037",
+      "action": "cancel",
+      "state": "committed",
+      "replayed": false,
+      "current_changed": false,
+      "booking": {
+        "venue": "steakhouse",
+        "service": "dinner",
+        "date": "2027-01-09",
+        "time": "19:00",
+        "guests": 6,
+        "weekday": "Saturday",
+        "spoken_date": "Saturday 9 January 2027",
+        "spoken_time": "7:00 pm",
+        "reference": "K7M42PX2",
+        "version": 3,
+        "status": "cancelled"
+      },
+      "notification": {
+        "kind": "cancellation_receipt",
+        "state": "queued"
+      }
+    }
+  },
+  {
+    "operationId": "check_availability",
+    "turn": 8,
+    "request": {
+      "venue": "steakhouse",
+      "date": "2027-01-09",
+      "time": "18:30",
+      "guests": 15
+    },
+    "http": 200,
+    "response": {
+      "sentence": "I can ask the team to help.",
+      "next_step": "offer_callback",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000039",
+      "venue": "steakhouse",
+      "result": "staff_required"
+    }
+  },
+  {
+    "operationId": "request_booking_help",
+    "turn": 8,
+    "request": {
+      "venue": "steakhouse",
+      "date": "2027-01-09",
+      "time": "18:30",
+      "guests": 15,
+      "permission": true,
+      "reason": "group",
+      "callback_phone": "0491570006"
+    },
+    "http": 200,
+    "response": {
+      "sentence": "Your callback request is recorded. No table has been reserved.",
+      "next_step": "read_ticket",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000040",
+      "venue": "steakhouse",
+      "result": "requested",
+      "ticket": "RDEMO22222",
+      "state": "open"
+    }
+  },
+  {
+    "operationId": "check_availability",
+    "turn": 8,
+    "request": {
+      "venue": "steakhouse",
+      "date": "2027-01-09",
+      "time": "12:30",
+      "guests": 4
+    },
+    "http": 200,
+    "response": {
+      "sentence": "That sitting is closed.",
+      "next_step": "offer_alternatives",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000041",
+      "venue": "steakhouse",
+      "result": "closed",
+      "slots": [],
+      "alternatives": [
+        {
+          "venue": "steakhouse",
+          "service": "lunch",
+          "date": "2027-01-09",
+          "time": "13:00",
+          "guests": 4,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "1:00 pm",
+          "slot_id": "slot_id_000000000000000000000042",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        },
+        {
+          "venue": "steakhouse",
+          "service": "lunch",
+          "date": "2027-01-09",
+          "time": "13:30",
+          "guests": 4,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "1:30 pm",
+          "slot_id": "slot_id_000000000000000000000043",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        },
+        {
+          "venue": "steakhouse",
+          "service": "lunch",
+          "date": "2027-01-09",
+          "time": "14:00",
+          "guests": 4,
+          "weekday": "Saturday",
+          "spoken_date": "Saturday 9 January 2027",
+          "spoken_time": "2:00 pm",
+          "slot_id": "slot_id_000000000000000000000044",
+          "expires_at": "2027-01-01T20:05:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "operationId": "get_booking_action_status",
+    "turn": 8,
+    "request": {
+      "venue": "steakhouse",
+      "action_id": "action_id_0000000000000000000045"
+    },
+    "http": 200,
+    "response": {
+      "sentence": "I cannot verify the outcome. Please let the team check it.",
+      "next_step": "reconcile",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000046",
+      "venue": "steakhouse",
+      "result": "outcome_unknown",
+      "state": "unknown"
+    }
+  },
+  {
+    "operationId": "commit_booking_action",
+    "turn": 8,
+    "request": {
+      "venue": "steakhouse",
+      "action_id": "action_id_0000000000000000000007",
+      "caller_confirmed": true,
+      "guests": 9
+    },
+    "http": 400,
+    "response": {
+      "sentence": "I need to check the information again.",
+      "next_step": "clarify",
+      "retry": "status_only",
+      "trace": "trace_00000000000000000000000047",
+      "result": "invalid_request"
+    }
+  },
+  {
+    "operationId": "check_availability",
+    "turn": 8,
+    "request": {
+      "venue": "steakhouse",
+      "date": "2027-02-29",
+      "time": "18:30",
+      "guests": 4
+    },
+    "http": 400,
+    "response": {
+      "sentence": "I need to check the information again.",
+      "next_step": "clarify",
+      "retry": "never",
+      "trace": "trace_00000000000000000000000048",
+      "result": "invalid_request"
+    }
+  }
+]

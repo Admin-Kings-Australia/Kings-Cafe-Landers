@@ -71,6 +71,46 @@ function steakhouseMessage(kind, service) {
 }
 
 export function renderBookingEmail(kind, booking, {noReply=false}={}) {
+  if(['verification','change_receipt','cancellation_receipt'].includes(kind)) return transactional(kind,booking,noReply);
+  const mail=original(kind==='resend'?'confirmed':kind,booking,{noReply});
+  if(booking.reference) {
+    const line='Booking reference '+booking.reference;
+    mail.text+='\n\n'+line;
+    mail.html=mail.html.replace('</body>','<p style="text-align:center;font:16px Arial,sans-serif">'+esc(line)+'</p></body>');
+  }
+  return mail;
+}
+
+function transactional(kind,b,noReply) {
+  const venue=venues[requireVenue(b.venue)];
+  const details=x=>x.date+' at '+x.time+' Brisbane time · '+x.service+' · '+x.guests+' guests · '+x.name;
+  let title,lines;
+  if(kind==='verification') {
+    title='Private reservation approval';
+    const goal={check:'check a booking',change:'change a booking',cancel:'cancel a booking',create:'make a booking',resend:'resend a confirmation'}[b.purpose];
+    lines=['Someone on a call with KINGS asked to '+goal+'. Only continue if this is you.',
+      'Review the details privately and choose Approve or Deny. Opening this link alone does nothing. Never share it with anyone, including the receptionist.'];
+  } else if(kind==='change_receipt') {
+    title='Your reservation has changed';
+    const previous=JSON.parse(b.previous);
+    lines=['Booking reference '+b.reference,'Previous booking — '+details(previous),'Confirmed booking — '+details(b)];
+    if(previous.requestsChanged) lines.push(b.notes?'Your guest requests have been updated. Arrangements are subject to availability.':'Your guest requests have been cleared.');
+  } else {
+    title='Your reservation is cancelled';
+    lines=['Booking reference '+b.reference,'Cancelled table — '+details(b)];
+  }
+  if(noReply) lines.push('Replies to this email are not monitored. Call '+telephone+' for help.');
+  const subject=venue.name+' · '+title;
+  const text=[subject,...lines,...(b.review?[b.review]:[]),venue.address].join('\n\n');
+  const html='<!doctype html><html lang="en-AU"><body style="background:#f7f1e5;padding:24px">'+
+    '<main style="max-width:540px;margin:auto;padding:25px;background:white;color:#352a22;font:16px/1.5 Arial;border-top:5px solid #9d4521"><strong>'+esc(venue.name)+'</strong>'+
+    '<h1 style="font:32px Georgia">'+esc(title)+'</h1>'+lines.map(line=>'<p>'+esc(line)+'</p>').join('')+
+    (b.review?'<p><a rel="noreferrer" style="color:#773719" href="'+esc(b.review)+'">Review privately</a></p>':'')+
+    '<footer>'+esc(venue.address)+'</footer></main></body></html>';
+  return {subject,text,html};
+}
+
+function original(kind, booking, {noReply=false}={}) {
   const venueId=requireVenue(booking.venue ?? 'cafe');
   const venue=venues[venueId];
   const isCafe=venueId==='cafe';

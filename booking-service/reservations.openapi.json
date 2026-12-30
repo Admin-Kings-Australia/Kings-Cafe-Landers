@@ -1,0 +1,2915 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KINGS private reservations",
+    "version": "1.0.0",
+    "description": "Brisbane local dates only. Create to confirmed. Only future confirmed bookings may change to confirmed or cancelled. Staff control all other transitions. Approve the exact proposal privately and obtain a separate yes."
+  },
+  "security": [
+    {
+      "service": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "service": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable",
+              "closed",
+              "staff_required",
+              "clarification_required",
+              "verification_pending",
+              "verified",
+              "prepared",
+              "confirmed",
+              "changed",
+              "cancelled",
+              "already_cancelled",
+              "possible_duplicate",
+              "conflict",
+              "expired",
+              "rate_limited",
+              "temporarily_unavailable",
+              "outcome_unknown",
+              "requested",
+              "resend_accepted",
+              "resend_queued",
+              "approval_required",
+              "invalid_request",
+              "forbidden"
+            ]
+          },
+          "trace": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32,
+            "pattern": "^[a-zA-Z0-9_-]{32}$"
+          },
+          "sentence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "next_step": {
+            "type": "string",
+            "enum": [
+              "choose_slot",
+              "offer_alternatives",
+              "offer_callback",
+              "clarify",
+              "wait_for_guest",
+              "read_booking",
+              "await_explicit_confirmation",
+              "read_saved_details",
+              "stop",
+              "recheck",
+              "restart",
+              "reconcile",
+              "read_ticket",
+              "read_notification",
+              "check_status",
+              "retry_same_action",
+              "verify_current"
+            ]
+          },
+          "retry": {
+            "type": "string",
+            "enum": [
+              "never",
+              "same_action",
+              "status_only",
+              "later"
+            ]
+          },
+          "venue": {
+            "type": "string",
+            "enum": [
+              "cafe",
+              "steakhouse"
+            ]
+          },
+          "slots": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 10,
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "format": "date"
+                },
+                "time": {
+                  "type": "string",
+                  "minLength": 5,
+                  "maxLength": 5,
+                  "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                },
+                "guests": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "weekday": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12
+                },
+                "spoken_time": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                },
+                "spoken_date": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "service": {
+                  "type": "string",
+                  "enum": [
+                    "breakfast",
+                    "lunch",
+                    "dinner"
+                  ]
+                },
+                "venue": {
+                  "type": "string",
+                  "enum": [
+                    "cafe",
+                    "steakhouse"
+                  ]
+                },
+                "slot_id": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 32,
+                  "pattern": "^[a-zA-Z0-9_-]{32}$"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "date",
+                "time",
+                "guests",
+                "weekday",
+                "spoken_time",
+                "spoken_date",
+                "service",
+                "venue",
+                "slot_id",
+                "expires_at"
+              ]
+            }
+          },
+          "alternatives": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 10,
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "format": "date"
+                },
+                "time": {
+                  "type": "string",
+                  "minLength": 5,
+                  "maxLength": 5,
+                  "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                },
+                "guests": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "weekday": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12
+                },
+                "spoken_time": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                },
+                "spoken_date": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "service": {
+                  "type": "string",
+                  "enum": [
+                    "breakfast",
+                    "lunch",
+                    "dinner"
+                  ]
+                },
+                "venue": {
+                  "type": "string",
+                  "enum": [
+                    "cafe",
+                    "steakhouse"
+                  ]
+                },
+                "slot_id": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 32,
+                  "pattern": "^[a-zA-Z0-9_-]{32}$"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "date",
+                "time",
+                "guests",
+                "weekday",
+                "spoken_time",
+                "spoken_date",
+                "service",
+                "venue",
+                "slot_id",
+                "expires_at"
+              ]
+            }
+          },
+          "lookup_id": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32,
+            "pattern": "^[a-zA-Z0-9_-]{32}$"
+          },
+          "booking_handle": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32,
+            "pattern": "^[a-zA-Z0-9_-]{32}$"
+          },
+          "booking": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "date": {
+                "type": "string",
+                "minLength": 10,
+                "maxLength": 10,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "time": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 5,
+                "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "guests": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "weekday": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12
+              },
+              "spoken_time": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              "spoken_date": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "service": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner"
+                ]
+              },
+              "venue": {
+                "type": "string",
+                "enum": [
+                  "cafe",
+                  "steakhouse"
+                ]
+              },
+              "reference": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 8,
+                "pattern": "^[Kk][a-zA-Z2-9]{7}$"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "confirmed",
+                  "arrived",
+                  "cancelled",
+                  "no_show"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "date",
+              "time",
+              "guests",
+              "weekday",
+              "spoken_time",
+              "spoken_date",
+              "service",
+              "venue",
+              "reference",
+              "status",
+              "version"
+            ]
+          },
+          "allowed_actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "check",
+                "change",
+                "cancel",
+                "resend"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "change",
+              "cancel"
+            ]
+          },
+          "action_id": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32,
+            "pattern": "^[a-zA-Z0-9_-]{32}$"
+          },
+          "before": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "date": {
+                "type": "string",
+                "minLength": 10,
+                "maxLength": 10,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "time": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 5,
+                "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "guests": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "weekday": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12
+              },
+              "spoken_time": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              "spoken_date": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "service": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner"
+                ]
+              },
+              "venue": {
+                "type": "string",
+                "enum": [
+                  "cafe",
+                  "steakhouse"
+                ]
+              },
+              "reference": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 8,
+                "pattern": "^[Kk][a-zA-Z2-9]{7}$"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "confirmed",
+                  "arrived",
+                  "cancelled",
+                  "no_show"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "date",
+              "time",
+              "guests",
+              "weekday",
+              "spoken_time",
+              "spoken_date",
+              "service",
+              "venue",
+              "reference",
+              "status",
+              "version"
+            ]
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "date": {
+                "type": "string",
+                "minLength": 10,
+                "maxLength": 10,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "time": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 5,
+                "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "guests": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "weekday": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12
+              },
+              "spoken_time": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              "spoken_date": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "service": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner"
+                ]
+              },
+              "venue": {
+                "type": "string",
+                "enum": [
+                  "cafe",
+                  "steakhouse"
+                ]
+              }
+            },
+            "required": [
+              "date",
+              "time",
+              "guests",
+              "weekday",
+              "spoken_time",
+              "spoken_date",
+              "service",
+              "venue"
+            ]
+          },
+          "readback": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "current_changed": {
+            "type": "boolean"
+          },
+          "original_unchanged": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "prepared",
+              "processing",
+              "committed",
+              "failed",
+              "expired",
+              "unknown",
+              "open",
+              "resolved"
+            ]
+          },
+          "ticket": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          },
+          "notification": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "change_receipt",
+                  "cancellation_receipt",
+                  "resend"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "accepted",
+                  "failed",
+                  "uncertain",
+                  "skipped",
+                  "accepted_obsolete"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "state"
+            ]
+          }
+        },
+        "required": [
+          "result",
+          "trace",
+          "sentence",
+          "next_step",
+          "retry"
+        ]
+      }
+    }
+  },
+  "paths": {
+    "/api/voice/v1/reservations/availability": {
+      "post": {
+        "operationId": "check_availability",
+        "summary": "Offer real Brisbane starts for the total including infants. No hold.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "date": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 10,
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "format": "date"
+                  },
+                  "time": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 5,
+                    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                  },
+                  "guests": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "booking_handle": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  },
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "venue",
+                  "date",
+                  "guests"
+                ],
+                "dependentRequired": {
+                  "booking_handle": [
+                    "expected_version"
+                  ],
+                  "expected_version": [
+                    "booking_handle"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/v1/reservations/lookup/start": {
+      "post": {
+        "operationId": "start_booking_lookup",
+        "summary": "With permission, request private access for one purpose. Supply a reference or the exact legacy identity.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "permission": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "check",
+                      "change",
+                      "cancel",
+                      "resend"
+                    ]
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 8,
+                    "pattern": "^[Kk][a-zA-Z2-9]{7}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^(?!.*[\\x00-\\x1f\\x7f])(?=.*\\S).+$"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 30,
+                    "pattern": "^\\+?[0-9 ()-]+$"
+                  },
+                  "date": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 10,
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "format": "date"
+                  },
+                  "time": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 5,
+                    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                  }
+                },
+                "required": [
+                  "venue",
+                  "permission",
+                  "purpose"
+                ],
+                "oneOf": [
+                  {
+                    "required": [
+                      "reference"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "phone"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "date"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "time"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "name",
+                      "phone",
+                      "date"
+                    ],
+                    "not": {
+                      "required": [
+                        "reference"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/v1/reservations/lookup/result": {
+      "post": {
+        "operationId": "get_booking",
+        "summary": "Check one private approval when prompted by the guest. No lists or changes.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "lookup_id": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  }
+                },
+                "required": [
+                  "venue",
+                  "lookup_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/v1/reservations/prepare/create": {
+      "post": {
+        "operationId": "prepare_booking",
+        "summary": "After choosing a slot, confirm phone and spelling of email. Ask permission to email a private review.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "slot_id": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  },
+                  "guests": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^(?!.*[\\x00-\\x1f\\x7f])(?=.*\\S).+$"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 30,
+                    "pattern": "^\\+?[0-9 ()-]+$"
+                  },
+                  "email": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "guest_requests": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "pattern": "\\S"
+                  },
+                  "permission": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "venue",
+                  "slot_id",
+                  "guests",
+                  "name",
+                  "phone",
+                  "email",
+                  "permission"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/v1/reservations/prepare/change": {
+      "post": {
+        "operationId": "prepare_booking_change",
+        "summary": "Propose edits to one verified future booking. Omission preserves the field.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "booking_handle": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  },
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "slot_id": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  },
+                  "guests": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^(?!.*[\\x00-\\x1f\\x7f])(?=.*\\S).+$"
+                  },
+                  "request_mode": {
+                    "type": "string",
+                    "enum": [
+                      "add",
+                      "replace",
+                      "clear"
+                    ]
+                  },
+                  "guest_requests": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "venue",
+                  "booking_handle",
+                  "expected_version"
+                ],
+                "dependentRequired": {
+                  "slot_id": [
+                    "guests"
+                  ],
+                  "guests": [
+                    "slot_id"
+                  ]
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "slot_id"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "request_mode"
+                    ]
+                  }
+                ],
+                "if": {
+                  "properties": {
+                    "request_mode": {
+                      "type": "string",
+                      "enum": [
+                        "add",
+                        "replace"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "request_mode"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "guest_requests"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "guest_requests"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/v1/reservations/prepare/cancel": {
+      "post": {
+        "operationId": "prepare_booking_cancellation",
+        "summary": "Prepare only after an actual cancellation request.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "booking_handle": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  },
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "venue",
+                  "booking_handle",
+                  "expected_version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/v1/reservations/commit": {
+      "post": {
+        "operationId": "commit_booking_action",
+        "summary": "Commit only the privately approved proposal after a fresh affirmative caller turn.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "action_id": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  },
+                  "caller_confirmed": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "venue",
+                  "action_id",
+                  "caller_confirmed"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/v1/reservations/actions/status": {
+      "post": {
+        "operationId": "get_booking_action_status",
+        "summary": "Recover the scoped receipt or state without another mutation.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "action_id": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  }
+                },
+                "required": [
+                  "venue",
+                  "action_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/v1/reservations/confirmation/resend": {
+      "post": {
+        "operationId": "resend_booking_confirmation",
+        "summary": "Queue the latest confirmation to the existing address after an explicit request.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "booking_handle": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  },
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "requested": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "venue",
+                  "booking_handle",
+                  "expected_version",
+                  "requested"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/v1/reservations/staff-requests": {
+      "post": {
+        "operationId": "request_booking_help",
+        "summary": "Log an agreed callback. No table is held.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Conversation-Id",
+            "description": "system__conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Id",
+            "description": "system__agent_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Current-Agent-Id",
+            "description": "system__current_agent_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Agent-Turns",
+            "description": "system__agent_turns",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Caller-Id",
+            "description": "system__caller_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Call-Sid",
+            "description": "system__call_sid",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "cafe",
+                      "steakhouse"
+                    ]
+                  },
+                  "permission": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "group",
+                      "special_arrangement",
+                      "uncertain_outcome",
+                      "verification",
+                      "no_email",
+                      "contact_change",
+                      "other"
+                    ]
+                  },
+                  "callback_phone": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 30,
+                    "pattern": "^\\+?[0-9 ()-]+$"
+                  },
+                  "date": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 10,
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "format": "date"
+                  },
+                  "time": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 5,
+                    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                  },
+                  "guests": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "booking_handle": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 32,
+                    "pattern": "^[a-zA-Z0-9_-]{32}$"
+                  }
+                },
+                "required": [
+                  "venue",
+                  "permission",
+                  "reason",
+                  "callback_phone"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or TLS denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "POST required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
