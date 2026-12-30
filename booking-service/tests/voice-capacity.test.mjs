@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture, dinner, breakfast, liveBreakfast, access, approval } from './rehearsal.mjs';
+import { fixture, dinner, breakfast, liveBreakfast, access, approval, guest } from './rehearsal.mjs';
 import { peakCovers } from '../venues.mjs';
 import { voiceConfig } from '../voice-http.mjs';
 import { digest } from '../voice-approval.mjs';
@@ -90,4 +90,41 @@ test('a hashed read-only credential grants only availability and the server key 
   await f.voice('lookup/start', { permission: true, reference: 'K2222222', purpose: 'check' }, 403);
   await f.voice('commit', { action_id: 'a'.repeat(32), caller_confirmed: true }, 403);
   assert.equal(f.inbox.length, 0);
+});
+
+test('a steakhouse correction from 14 to 15 offers a manager and retires the old slot without a ticket', async (t) => {
+  const f = await fixture(t, { cafe: liveBreakfast });
+  const slot = await f.slot({ ...dinner, guests: 14 });
+  const group = await f.voice('availability', { ...dinner, guests: 13 + 2 });
+  assert.equal(group.result, 'staff_required');
+  assert.equal(group.next_step, 'offer_manager_transfer');
+  assert.match(group.sentence, /manager/i);
+  for (const key of ['slots', 'alternatives', 'action_id', 'ticket']) assert.equal(group[key], undefined);
+  assert.equal((await f.voice('prepare/create', { ...slot, ...guest, permission: true })).result, 'expired');
+  assert.equal(f.db.prepare('SELECT count(*) AS n FROM callbacks').get().n, 0);
+  assert.equal(f.store.list(dinner.date, 'steakhouse').length, 0);
+  assert.equal(f.db.prepare('SELECT count(*) AS n FROM booking_mail').get().n, 0);
+  f.venue = 'cafe';
+  assert.equal((await f.voice('availability', { ...breakfast, guests: 15 })).result, 'available');
+  const tooLarge = await f.voice('availability', { ...breakfast, guests: 51 });
+  assert.equal(tooLarge.result, 'staff_required');
+  assert.equal(tooLarge.next_step, 'offer_callback');
+});
+
+test('a verified resize into a large steakhouse group leaves the table intact and expires a smaller proposal', async (t) => {
+  const f = await fixture(t);
+  const b = await f.web();
+  const read = await f.lookup(b.reference);
+  const slot = await f.slot({ ...dinner, ...access(read), guests: 12 });
+  const proposal = await f.voice('prepare/change', { ...access(read), ...slot });
+  assert.equal(proposal.result, 'prepared');
+  await f.approve();
+  const group = await f.voice('availability', { ...dinner, ...access(read), guests: 20 });
+  assert.equal(group.result, 'staff_required');
+  assert.equal(group.next_step, 'offer_manager_transfer');
+  assert.equal((await f.voice('commit', approval(proposal))).result, 'expired');
+  const current = f.store.operations.get(b.id);
+  assert.equal(current.guests, b.guests);
+  assert.equal(current.version, read.booking.version);
+  assert.equal(f.db.prepare('SELECT count(*) AS n FROM callbacks').get().n, 0);
 });

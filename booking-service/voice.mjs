@@ -134,7 +134,17 @@ function verified(ctx, handle, purpose, version) {
 function options(ctx, d, b = null) {
   const { db, ops, venue, now, scope } = ctx;
   const policy = ops.policies[venue];
-  if (!policy || d.guests > policy.maxGuests) return result('staff_required');
+  if (!policy) return result('staff_required');
+  if (d.guests > policy.maxGuests) {
+    // The caller may have corrected a smaller party. Retire the earlier offers.
+    db.prepare('DELETE FROM voice_slots WHERE scope=?').run(scope);
+    if (venue === 'steakhouse')
+      return result('staff_required', {
+        sentence: 'A manager handles steakhouse bookings for groups of this size.',
+        next_step: 'offer_manager_transfer',
+      });
+    return result('staff_required');
+  }
   const first = today(now),
     last = addDays(first, policy.horizon);
   if (d.date < first || d.date > last) return result('clarification_required');

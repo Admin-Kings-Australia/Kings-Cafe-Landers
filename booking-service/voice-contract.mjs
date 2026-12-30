@@ -198,7 +198,7 @@ const envelope = object(
       ...new Set(
         Object.values(outcomes)
           .map((x) => x[1])
-          .concat(['check_status', 'retry_same_action', 'verify_current'])
+          .concat(['check_status', 'retry_same_action', 'verify_current', 'offer_manager_transfer'])
       )
     ),
     retry: choice('never', 'same_action', 'status_only', 'later'),

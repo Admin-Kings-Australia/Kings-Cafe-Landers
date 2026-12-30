@@ -81,7 +81,8 @@
               "read_notification",
               "check_status",
               "retry_same_action",
-              "verify_current"
+              "verify_current",
+              "offer_manager_transfer"
             ]
           },
           "retry": {

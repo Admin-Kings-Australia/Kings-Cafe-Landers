@@ -701,8 +701,8 @@
     },
     "http": 200,
     "response": {
-      "sentence": "I can ask the team to help.",
-      "next_step": "offer_callback",
+      "sentence": "A manager handles steakhouse bookings for groups of this size.",
+      "next_step": "offer_manager_transfer",
       "retry": "never",
       "trace": "trace_00000000000000000000000039",
       "venue": "steakhouse",
